@@ -271,28 +271,30 @@ try {
       const t2 = await page.locator('main, body').first().innerText();
       ok(/under 75%/.test(t2) && /75% to 89%/.test(t2) && /90% to 99%/.test(t2), 'colour ranges should read 75 / 90 by default');
     });
-    await check('typing thresholds updates the colour ranges live and saves', async () => {
+    await check('alert levels: two fixed number fields, live, validated', async () => {
       await reset();
       await optionsAt('alerts');
-      const t = page.locator('input[data-k="thresholds"]');
-      await t.fill('');
-      await t.pressSequentially('40, 60, 100');
-      ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[40,60,100]'), 'thresholds not saved while typing');
-      const hint = await page.locator('#lvl-hint').innerText();
-      ok(/under 40%/.test(hint) && /40% to 59%/.test(hint) && /60% to 99%/.test(hint), 'hint did not follow the thresholds: ' + hint);
-    });
-    await check('thresholds save, reject junk', async () => {
-      await reset();
+      const cl = page.locator('#thr-close'), cr = page.locator('#thr-crit');
+      eq(await cl.inputValue(), '75', 'close default'); eq(await cr.inputValue(), '90', 'crit default');
+      eq(await page.locator('input[data-k="thresholds"]').count(), 0, 'no free-text thresholds field any more');
+      // typing a valid pair saves live
+      await cl.fill('40'); await cr.fill('60');
+      ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[40,60,100]'), 'thresholds [40,60,100] not saved live');
+      ok(await waitFor(async () => (await navText('alerts')) === 'At 40%, 60%, 100%'), 'Notifications summary wrong: ' + await navText('alerts'));
+      // the colour card ranges follow
+      await optionsAt('weather');
+      const txt = await page.locator('main, body').first().innerText();
+      ok(/under 40%/.test(txt) && /40% to 59%/.test(txt) && /60% to 99%/.test(txt), 'colour ranges did not follow 40 / 60');
+      // junk is put back to the nearest valid value, never saved as extra levels
       await optionsAt('alerts');
-      const t = page.locator('input[data-k="thresholds"]');
-      await t.fill('50, 80,abc'); await t.press('Tab');
-      ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[50,80]'), 'thresholds [50,80] not saved');
-      ok(await waitFor(async () => (await navText('alerts')) === 'At 50%, 80%'), `Notifications summary wrong: ${await navText('alerts')}`);
-      await t.fill('junk'); await t.press('Tab');
-      ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[75,90,100]'), 'junk thresholds should fall back to the defaults');
-      eq(await t.inputValue(), '75, 90, 100', 'field after junk');
-      await t.fill('150, -3, 0'); await t.press('Tab');
-      eq(await t.inputValue(), '75, 90, 100', 'field after out-of-range');
+      await cl.fill('90'); await cr.fill('50'); await cr.press('Tab'); // crit must stay above close
+      ok(await waitFor(async () => { const t = (await settings()).thresholds; return t.length === 3 && t[2] === 100 && t[0] < t[1] && t[1] <= 99; }), 'crit must stay above close: ' + JSON.stringify((await settings()).thresholds));
+      await cl.fill('500'); await cl.press('Tab');
+      eq(await cl.inputValue(), '98', 'close clamps to 98');
+      await cl.fill(''); await cl.press('Tab');
+      ok(/^\d+$/.test(await cl.inputValue()), 'empty close goes back to a number');
+      const t = (await settings()).thresholds;
+      ok(t.length === 3 && t[2] === 100 && t[0] >= 1 && t[0] < t[1] && t[1] <= 99, 'always exactly three levels, the last 100: ' + JSON.stringify(t));
     });
     await check('export, import, bad import', async () => {
       await reset({ meterStyle: 'bar-left', thresholds: [60, 95] });

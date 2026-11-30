@@ -375,10 +375,9 @@ pre.log { margin: 0; padding: 12px; max-height: 320px; overflow: auto; backgroun
 .colour-in input[type=color]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .colour-in code { min-width: 62px; font-size: 12px; color: var(--text-2); }
 
-/* the live list of bar colour levels under Thresholds */
-.lvl-list { display: grid; gap: 6px; min-width: 240px; }
-.lvl-list div { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-.lvl-list b { font-weight: 600; min-width: 108px; }
-.lvl-list span { color: var(--muted, #5c5a73); }
-.lvl-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+/* the fixed alert levels (Getting close / Nearly out / Limit reached) */
+.pct-in { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.pct-in input.num { width: 72px; text-align: right; }
+.pct-in.fixed { color: var(--text-2); font-weight: 600; }
+.lvl-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
 .lvl-ok { background: #16794a; } .lvl-close { background: #a85a00; } .lvl-crit { background: #c42b2b; } .lvl-empty { background: #7d1d3f; }

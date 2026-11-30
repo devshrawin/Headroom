@@ -257,11 +257,9 @@ function pickForce() {
 const COLOUR_DEFAULTS = { ok: '#16794a', close: '#a85a00', crit: '#c42b2b', empty: '#7d1d3f' }; // the light-page defaults of the widget
 // (the ranges are worked out from the notification thresholds, see colourLevels())
 const colourLevels = () => { const b = AM.levelBounds(S.thresholds); return [['ok', 'Plenty left', 'under ' + b.close + '%'], ['close', 'Getting close', b.close + '% to ' + (b.crit - 1) + '%'], ['crit', 'Nearly out', b.crit + '% to 99%'], ['empty', 'Limit reached', '100%']]; };
-// the one-line summary under the Thresholds field, and every range label on the page, follow S.thresholds as it changes
-const levelListHtml = () => colourLevels().map(([k, label, when]) => `<div><i class="lvl-dot lvl-${k}" aria-hidden="true"></i><b>${label}</b><span>${when}</span></div>`).join('');
+// every colour range label on the page follows S.thresholds as it changes
 function syncLevelLabels() {
   for (const [k, , when] of colourLevels()) document.querySelectorAll('[data-range="' + k + '"]').forEach((n) => { n.textContent = when; });
-  const h = $('#lvl-hint'); if (h) h.innerHTML = levelListHtml();
 }
 const BAR_PRESETS = [
   ['default', 'Default', {}],
@@ -305,8 +303,9 @@ function alertsPage() {
   ${grid(
     card('Alerts', `
       ${row('Desktop notifications', 'A notice when a limit crosses a threshold, and when it resets. They contain only the service, the meter and the percentage.', sw('notify', 'On', S.notify))}
-      ${row('Thresholds', 'Percent used, separated by commas.', `<input class="wide" type="text" data-k="thresholds" value="${esc(S.thresholds.join(', '))}" aria-label="Notification thresholds in percent">`)}
-      ${row('Bar colour levels', 'The bar and its panel change colour at your thresholds: the last two below 100 start "getting close" and "nearly out".', `<div id="lvl-hint" class="lvl-list" role="status">${levelListHtml()}</div>`)}`, { icon: 'bell' }),
+      ${row('<i class="lvl-dot lvl-close" aria-hidden="true"></i> Getting close', 'Alert, and the bar turns to its "getting close" colour, at this percent used.', `<span class="pct-in"><input class="num" type="number" inputmode="numeric" min="1" max="98" step="1" id="thr-close" data-thr="close" value="${AM.levelBounds(S.thresholds).close}" aria-label="Getting close, percent used"><span>%</span></span>`)}
+      ${row('<i class="lvl-dot lvl-crit" aria-hidden="true"></i> Nearly out', 'Alert, and the bar turns to its "nearly out" colour, at this percent used.', `<span class="pct-in"><input class="num" type="number" inputmode="numeric" min="2" max="99" step="1" id="thr-crit" data-thr="crit" value="${AM.levelBounds(S.thresholds).crit}" aria-label="Nearly out, percent used"><span>%</span></span>`)}
+      ${row('<i class="lvl-dot lvl-empty" aria-hidden="true"></i> Limit reached', 'Always at 100%. It cannot be changed.', '<span class="pct-in fixed">100 %</span>')}`, { icon: 'bell' }),
     card('What a notice looks like', sample, { icon: 'info', sub: 'Only the service, the meter and the percentage.' }),
   )}`;
 }
@@ -553,6 +552,27 @@ document.addEventListener('click', async (e) => {
 });
 $('#importFile').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) doImport(f); });
 
+// Getting close / Nearly out: whole percents, 1..98 and (close+1)..99, so there are always exactly three alert levels (the last is 100).
+// While typing only a valid pair is applied; on leaving the field a bad value is put back to the nearest valid one.
+function applyThresholds(commit) {
+  const cEl = $('#thr-close'), rEl = $('#thr-crit');
+  if (!cEl || !rEl) return;
+  const cur = AM.levelBounds(S.thresholds);
+  let close = Math.round(Number(cEl.value)), crit = Math.round(Number(rEl.value));
+  const okPair = cEl.value !== '' && rEl.value !== '' && close >= 1 && close <= 98 && crit <= 99 && crit > close;
+  if (!okPair) {
+    if (!commit) return;
+    if (!isFinite(close) || cEl.value === '') close = cur.close;
+    close = Math.min(98, Math.max(1, close));
+    if (!isFinite(crit) || rEl.value === '') crit = cur.crit;
+    crit = Math.min(99, Math.max(close + 1, crit));
+  }
+  if (commit) { cEl.value = close; rEl.value = crit; }
+  const next = [close, crit, 100];
+  if (JSON.stringify(next) === JSON.stringify(S.thresholds)) return;
+  S.thresholds = next; syncLevelLabels(); save(); refreshNav();
+}
+
 function commitQuotas() {
   try { S.quotas = { ...S.quotas, ...readQuotas() }; save(); } catch (err) { status(err.message, 6000); }
 }
@@ -561,18 +581,14 @@ document.addEventListener('change', (e) => {
   if (t.closest('#quotas') && t.dataset.f) return commitQuotas();
   if (t.id === 'f-w' || t.id === 'f-s' || t.id === 'f-t') return pickForce();
   if (t.dataset && t.dataset.colour) { setColour(t.dataset.colour, t.value); return render(); } // the picker has closed: refresh the presets' pressed state
+  if (t.dataset && t.dataset.thr) return applyThresholds(true);
   const k = t.dataset && t.dataset.k;
   if (!k) return;
   let v;
   if (t.type === 'checkbox') v = t.checked;
   else if (t.type === 'range') v = Number(t.value) / Number(t.dataset.div || 1);
-  else if (k === 'thresholds') {
-    const list = t.value.split(',').map((x) => Number(x.trim())).filter((n) => n > 0 && n <= 100);
-    v = list.length ? list : AM.DEFAULT_SETTINGS.thresholds;
-    t.value = v.join(', ');
-  } else v = t.value;
+  else v = t.value;
   S[k] = v;
-  if (k === 'thresholds') syncLevelLabels();
   // [redesign] switching the background shows or hides the sky-only cards in place (no re-render, focus stays put)
   if (k === BG_KEY) { const wx = t.closest('.wx'); if (wx) wx.dataset.bg = bgOf(); }
   save();
@@ -580,11 +596,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset && t.dataset.colour) { setColour(t.dataset.colour, t.value); const v = $('#colv-' + t.dataset.colour); if (v) v.textContent = t.value; return; } // live: open tabs follow while you drag
-  if (t.dataset && t.dataset.k === 'thresholds') { // live: the bar colours and their ranges follow every edit, no need to leave the field
-    const list = t.value.split(',').map((x) => Number(x.trim())).filter((n) => t.value.trim() && n > 0 && n <= 100);
-    if (list.length) { S.thresholds = list; syncLevelLabels(); save(); }
-    return;
-  }
+  if (t.dataset && t.dataset.thr) return applyThresholds(false); // live: the bar colours and their ranges follow every valid edit
   if (t.dataset && t.dataset.k === 'weatherStrength') {
     $('#strv').textContent = t.value + '%';
     S.weatherStrength = Number(t.value) / 100;
