@@ -258,10 +258,10 @@ const COLOUR_DEFAULTS = { ok: '#16794a', close: '#a85a00', crit: '#c42b2b', empt
 // (the ranges are worked out from the notification thresholds, see colourLevels())
 const colourLevels = () => { const b = AM.levelBounds(S.thresholds); return [['ok', 'Plenty left', 'under ' + b.close + '%'], ['close', 'Getting close', b.close + '% to ' + (b.crit - 1) + '%'], ['crit', 'Nearly out', b.crit + '% to 99%'], ['empty', 'Limit reached', '100%']]; };
 // the one-line summary under the Thresholds field, and every range label on the page, follow S.thresholds as it changes
-const levelSummary = () => colourLevels().map(([, label, when]) => label + ' ' + when).join(' · ');
+const levelListHtml = () => colourLevels().map(([k, label, when]) => `<div><i class="lvl-dot lvl-${k}" aria-hidden="true"></i><b>${label}</b><span>${when}</span></div>`).join('');
 function syncLevelLabels() {
   for (const [k, , when] of colourLevels()) document.querySelectorAll('[data-range="' + k + '"]').forEach((n) => { n.textContent = when; });
-  const h = $('#lvl-hint'); if (h) h.textContent = 'The bar changes colour at these points: ' + levelSummary();
+  const h = $('#lvl-hint'); if (h) h.innerHTML = levelListHtml();
 }
 const BAR_PRESETS = [
   ['default', 'Default', {}],
@@ -305,7 +305,8 @@ function alertsPage() {
   ${grid(
     card('Alerts', `
       ${row('Desktop notifications', 'A notice when a limit crosses a threshold, and when it resets. They contain only the service, the meter and the percentage.', sw('notify', 'On', S.notify))}
-      ${row('Thresholds', 'Percent used, separated by commas. The bar changes colour at the same percentages: the last two below 100 are where "getting close" and "nearly out" start.', `<input class="wide" type="text" data-k="thresholds" value="${esc(S.thresholds.join(', '))}" aria-label="Notification thresholds in percent"><div id="lvl-hint" class="muted" role="status">The bar changes colour at these points: ${esc(levelSummary())}</div>`)}`, { icon: 'bell' }),
+      ${row('Thresholds', 'Percent used, separated by commas.', `<input class="wide" type="text" data-k="thresholds" value="${esc(S.thresholds.join(', '))}" aria-label="Notification thresholds in percent">`)}
+      ${row('Bar colour levels', 'The bar and its panel change colour at your thresholds: the last two below 100 start "getting close" and "nearly out".', `<div id="lvl-hint" class="lvl-list" role="status">${levelListHtml()}</div>`)}`, { icon: 'bell' }),
     card('What a notice looks like', sample, { icon: 'info', sub: 'Only the service, the meter and the percentage.' }),
   )}`;
 }

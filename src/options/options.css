@@ -374,3 +374,11 @@ pre.log { margin: 0; padding: 12px; max-height: 320px; overflow: auto; backgroun
 .colour-in input[type=color] { width: 44px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); cursor: pointer; }
 .colour-in input[type=color]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .colour-in code { min-width: 62px; font-size: 12px; color: var(--text-2); }
+
+/* the live list of bar colour levels under Thresholds */
+.lvl-list { display: grid; gap: 6px; min-width: 240px; }
+.lvl-list div { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.lvl-list b { font-weight: 600; min-width: 108px; }
+.lvl-list span { color: var(--muted, #5c5a73); }
+.lvl-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.lvl-ok { background: #16794a; } .lvl-close { background: #a85a00; } .lvl-crit { background: #c42b2b; } .lvl-empty { background: #7d1d3f; }
