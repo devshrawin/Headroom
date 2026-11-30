@@ -671,6 +671,18 @@ void main(){
     const rounded = (cs) => Math.max(parseFloat(cs.borderTopLeftRadius) || 0, parseFloat(cs.borderTopRightRadius) || 0, parseFloat(cs.borderBottomLeftRadius) || 0, parseFloat(cs.borderBottomRightRadius) || 0) > 1;
     // a wide, square-cornered strip (cards, bubbles and inputs are rounded and keep their own paint)
     const stripShape = (r, vw, vh) => r.width >= vw * .4 && r.height >= 16 && r.height < vh * .85;
+    // The composer area is often built as a grid: a pale cell at the left and one at the right of the message box (each a fifth of the
+    // window or less, so no "wide strip" rule sees them; on claude.ai they are 127 px each in a 1280 px window) with the column in the middle. A side piece: at least 4% of the window
+    // wide (and 48 px), reaching the window's bottom edge, starting no higher than a little above the box, and entirely beside it.
+    let lastBox = null; // the message box found by the last halo pass
+    // The hairline the page draws along the top of the composer (claude.ai: a 2 px full-width element with the page colour, pointer-events:none,
+    // that only appears once the conversation is scrolled up, to mask text under the composer). It is far too thin for any other rule, and
+    // having its own white paint it would be kept as an "island". Any thin, wide, painted element right at the box's top edge is cleared.
+    const lineSet = new Set();
+    const lineShape = (r, vw, b) => !!b && r.height >= .5 && r.height < 8 && r.width >= vw * .4 && r.bottom >= b.top - 24 && r.top <= b.top + 4;
+    const gutterSet = new Set(); // side pieces found by the full walk (they may be pointer-events:none, which hit-testing never returns)
+    const gutterShape = (r, vw, vh, b) => !!b && r.width >= Math.max(48, vw * .04) && r.height >= 16 && r.height <= vh * .45 && r.bottom >= vh - 12 && r.top >= b.top - 48 && (r.right <= b.left + 40 || r.left >= b.right - 40);
+    const hasOwnText = (el) => { for (const n of el.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) return true; return false; }; // only whether there is any text, never what it says
     const XHTML = 'http://www.w3.org/1999/xhtml';
     const OVERLAY_SEL = '[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=tooltip],[role=status],[role=alert],dialog,[popover],[aria-modal=true]';
     // Optional "frosted strips": a cleared strip on the top or bottom edge blurs what is behind it (the sky, and any text scrolling
@@ -710,6 +722,13 @@ void main(){
     function visit(el, vw, vh, fresh) {
       if (marked.has(el) || bandMarked.has(el) || tintMarked.has(el) || el === canvas || el === rootEl || el.namespaceURI !== XHTML) return;
       const r = el.getBoundingClientRect();
+      if (lineShape(r, vw, lastBox)) { // (before the size filter: a hairline is under 8 px high)
+        if (!el.closest(OVERLAY_SEL) && !el.matches(INTERACTIVE) && !hasOwnText(el)) {
+          const lcs = win.getComputedStyle(el);
+          if (lcs.display !== 'none' && (alphaOf(lcs.backgroundColor) >= .05 || (lcs.backgroundImage || '').indexOf('gradient') >= 0)) lineSet.add(el);
+        }
+        return;
+      }
       if (r.width < 8 || r.height < 8) return;
       // skip elements whose box and classes have not changed since they were last checked (a long chat has thousands)
       // position only matters at the top and bottom edges (bandShape); elsewhere, scrolling must not invalidate the cache
@@ -721,6 +740,12 @@ void main(){
       // a page backdrop: most of the screen, or as tall as it. Width-only bars (headers, composer strips) go through bandShape.
       const full = r.width * r.height >= vw * vh * .5 || r.height >= vh * .85;
       const strip = !full && stripShape(r, vw, vh);
+      if (!full && !strip && lastBox && gutterShape(r, vw, vh, lastBox)) {
+        const gcs = win.getComputedStyle(el);
+        if (gcs.display !== 'none' && radiusOf(gcs) < 6 && !el.matches(INTERACTIVE) && !el.closest(INTERACTIVE) && !hasOwnText(el)
+          && (paintsBox(gcs) || (gcs.boxShadow && gcs.boxShadow !== 'none') || pseudoPaints(el))) gutterSet.add(el);
+        return;
+      }
       if (!full && !strip) return;
       const band = !full && bandShape(el, r, vw, vh);
       const cs = win.getComputedStyle(el);
@@ -827,6 +852,7 @@ void main(){
       const pts = [];
       for (const y of ys) for (const x of [b.left - 6, b.left - 20, b.right + 6, b.right + 20]) pts.push([x, y]);
       for (const x of [b.left + 24, b.left + b.width / 2, b.right - 24]) { pts.push([x, b.top - 2]); pts.push([x, b.bottom + 2]); }
+      for (const x of [vw * .03, vw * .1, vw * .17, vw * .83, vw * .9, vw * .97]) for (const y of [b.top + 8, b.bottom - 8, vh - 6]) pts.push([x, y]); // the side margins (a grid's side cells)
       for (const [x, y] of pts) {
         if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
         let stack;
@@ -840,7 +866,7 @@ void main(){
           const r = e.getBoundingClientRect();
           if (r.width * r.height >= vw * vh * .5) break;
           if (e.contains(box)) { if (hugs(r) || edgeStrip(r)) keepHalo(e, HALO); continue; }
-          if ((!hugs(r) && !edgeStrip(r)) || e.matches(INTERACTIVE) || e.closest(INTERACTIVE)) continue;
+          if ((!hugs(r) && !edgeStrip(r) && !gutterShape(r, vw, vh, b)) || e.matches(INTERACTIVE) || e.closest(INTERACTIVE)) continue;
           // the composer's own subtree keeps the old rules; anything else is cleared only if it is not conversation content
           if (!ancestors.some((a) => a.contains(e)) && !own.some((a) => a.contains(e)) && (isContentBlock(e) || inScroller(e))) continue;
           const cs = win.getComputedStyle(e);
@@ -864,7 +890,16 @@ void main(){
         const box = boxFor(ed, vw, vh);
         if (!box || done.has(box.el)) continue;
         done.add(box.el);
+        lastBox = box.r;
         hugBox(box.el, box.r, vw, vh);
+      }
+      for (const el of lineSet) {
+        if (!el.isConnected) { lineSet.delete(el); continue; }
+        if (lineShape(el.getBoundingClientRect(), vw, lastBox)) keepHalo(el, HALO); else lineSet.delete(el);
+      }
+      for (const el of gutterSet) {
+        if (!el.isConnected) { gutterSet.delete(el); continue; }
+        if (lastBox && gutterShape(el.getBoundingClientRect(), vw, vh, lastBox)) keepHalo(el, HALO); else gutterSet.delete(el);
       }
       // Marks stay while they keep being confirmed. A gutter that is display:none right now (it only shows while scrolled)
       // keeps its mark, so it is already neutralised when it reappears.
@@ -955,7 +990,7 @@ void main(){
       marked.clear(); bandMarked.clear(); tintMarked.clear(); scanSeen = new WeakMap();
       for (const el of doc.querySelectorAll('[' + MARK + '],[' + FROST + ']')) { el.removeAttribute(MARK); el.removeAttribute(FROST); }
       for (const el of haloMarks.keys()) { el.removeAttribute(HALO); el.removeAttribute(HALO_P); el.removeAttribute(HALO_O); }
-      haloMarks.clear();
+      haloMarks.clear(); gutterSet.clear(); lineSet.clear(); lastBox = null;
       for (const el of doc.querySelectorAll('[' + HALO + '],[' + HALO_P + '],[' + HALO_O + ']')) { el.removeAttribute(HALO); el.removeAttribute(HALO_P); el.removeAttribute(HALO_O); }
       rootEl.removeAttribute('data-hr-night');
       rootEl.removeAttribute('data-hr-frost-on');
@@ -969,7 +1004,7 @@ void main(){
     let resizeScanT = 0;
     const onResizeScan = () => { win.clearTimeout(resizeScanT); resizeScanT = win.setTimeout(() => clearBackdrops(true), 250); };
     (doc.documentElement).appendChild(canvas);
-    // The "fluid" background (Settings > Weather > Background): a second canvas, drawn by fluid-sim.js, sits above this one. This
+    // The "fluid" background (Settings > Appearance > Background): a second canvas, drawn by fluid-sim.js, sits above this one. This
     // sky keeps doing everything else for it (clearing the page backdrops, the message-box plate, the text colour, the clean-up
     // when it is switched off) but draws nothing: its night palette is the dark colour the ink is decided against, so text is white.
     // If the fluid cannot start (no WebGL2/float textures), the sky simply draws as usual.
@@ -1296,5 +1331,61 @@ void main(){
     return api;
   }
 
-  AM.WeatherSky = { mount, pageIsDark, makeGovernor, makeBatchQueue, isContentBlock, bandStep, plainLook, readGate, stats: () => (live ? live.stats() : null) };
+  // The layout around the message box, for tracing a display problem (the "Copy page report" button in the details panel). Shape only:
+  // tag, id and class names, colours, sizes, positions and our own data-hr-* marks, never any text. Nothing is sent anywhere.
+  function pageReport() {
+    const win = window, doc = document, vw = win.innerWidth, vh = win.innerHeight;
+    const short = (v, n = 90) => String(v == null ? '' : v).slice(0, n);
+    const rect = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+    const pseudo = (e, p) => { const s = win.getComputedStyle(e, p); return s.content !== 'none' && s.content !== 'normal' ? { bg: s.backgroundColor, img: short(s.backgroundImage), pos: s.position, size: s.width + ' x ' + s.height, shadow: short(s.boxShadow, 60) } : null; };
+    const desc = (e) => {
+      const cs = win.getComputedStyle(e);
+      return {
+        tag: e.tagName.toLowerCase(), id: e.id || undefined, cls: short(e.getAttribute('class'), 110), role: e.getAttribute('role') || undefined,
+        live: e.getAttribute('aria-live') || undefined, hr: [...e.attributes].filter((a) => a.name.indexOf('data-hr-') === 0).map((a) => a.name).join(',') || undefined,
+        rect: rect(e), bg: cs.backgroundColor, img: short(cs.backgroundImage), shadow: short(cs.boxShadow, 70),
+        outline: cs.outlineStyle !== 'none' ? cs.outlineWidth + ' ' + cs.outlineColor : undefined, borderB: cs.borderBottomStyle !== 'none' ? cs.borderBottomWidth + ' ' + cs.borderBottomColor : undefined,
+        radius: cs.borderTopLeftRadius, pos: cs.position, z: cs.zIndex, op: cs.opacity, pe: cs.pointerEvents,
+        bf: cs.backdropFilter !== 'none' ? cs.backdropFilter : undefined, filter: cs.filter !== 'none' ? cs.filter : undefined,
+        mask: (cs.maskImage && cs.maskImage !== 'none') || (cs.webkitMaskImage && cs.webkitMaskImage !== 'none') ? 'yes' : undefined,
+        overflowY: cs.overflowY !== 'visible' ? cs.overflowY : undefined, contain: cs.contain !== 'none' ? cs.contain : undefined, isolation: cs.isolation !== 'auto' ? cs.isolation : undefined,
+        before: pseudo(e, '::before') || undefined, after: pseudo(e, '::after') || undefined,
+      };
+    };
+    const root = doc.documentElement;
+    const out = {
+      vw, vh, dpr: win.devicePixelRatio, scheme: win.matchMedia('(prefers-color-scheme: dark)').matches ? 'os-dark' : 'os-light',
+      htmlClass: short(root.className), htmlAttrs: [...root.attributes].map((a) => a.name + '=' + short(a.value, 30)).slice(0, 14),
+      htmlBg: win.getComputedStyle(root).backgroundColor, bodyBg: doc.body ? win.getComputedStyle(doc.body).backgroundColor : null, bodyClass: short(doc.body && doc.body.className),
+      canvases: [...doc.querySelectorAll('canvas[data-headroom]')].map((c) => ({ kind: c.getAttribute('data-headroom'), z: c.style.zIndex, opacity: c.style.opacity, parent: c.parentElement && c.parentElement.tagName })),
+      iframes: [...doc.querySelectorAll('iframe')].map((f) => rect(f)),
+      shadowHosts: [...doc.querySelectorAll('*')].filter((e) => e.shadowRoot).map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '')).slice(0, 20),
+    };
+    const edit = doc.querySelector('textarea, [contenteditable="true"], [contenteditable=""], [role=textbox]');
+    out.edit = edit ? desc(edit) : null;
+    const chain = [];
+    for (let a = edit, i = 0; a && i < 18; i++) { chain.push(desc(a)); a = a.parentElement || (a.getRootNode && a.getRootNode().host) || null; }
+    out.ancestorChain = chain;
+    // everything whose box touches the bottom band at the left and right of the message box, pointer-events:none included
+    const xs = [50, 110, 180, vw - 180, vw - 110, vw - 50], ys = [vh - 140, vh - 100, vh - 60, vh - 20];
+    const boxTop = edit ? edit.getBoundingClientRect().top : vh - 150;
+    const hit = (r) => xs.some((x) => ys.some((y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom));
+    const cands = [];
+    for (const el of doc.body ? doc.body.querySelectorAll('*') : []) {
+      if (el.hasAttribute('data-headroom')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < .5) continue;
+      // side pieces (as before), plus any wide element, hairlines included, from a little above the message box down
+      if (!((r.width >= 8 && r.height >= 8 && hit(r)) || (r.width >= vw * .3 && r.bottom >= boxTop - 160 && r.top <= vh))) continue;
+      cands.push(desc(el));
+    }
+    out.boxesOnTheStrip = cands.slice(-60);
+    out.stacks = {};
+    for (const [name, x, y] of [['left', 90, vh - 60], ['right', vw - 90, vh - 60], ['leftHigh', 90, vh - 110]]) {
+      try { out.stacks[name] = doc.elementsFromPoint(x, y).slice(0, 10).map((e) => e.tagName.toLowerCase() + '.' + short(e.getAttribute('class'), 50) + (e.hasAttribute('data-hr-sky') ? ' [sky]' : '') + (e.hasAttribute('data-hr-halo') ? ' [halo]' : '')); } catch {}
+    }
+    return out;
+  }
+
+  AM.WeatherSky = { mount, pageReport, pageIsDark, makeGovernor, makeBatchQueue, isContentBlock, bandStep, plainLook, readGate, stats: () => (live ? live.stats() : null) };
 })();

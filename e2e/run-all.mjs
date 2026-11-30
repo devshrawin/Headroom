@@ -22,8 +22,8 @@ if (!only) {
 
 const NIGHT = '--settings={"weatherForce":{"weather":"clear","season":"summer","tod":23}}';
 const scenarios = [
-  { name: 'light-page-dark-os', args: ['--toggle', '--drag', '--options', '--fetchsem'], tone: 'tone-light', track: [232, 229, 242], sky: true, extra: true },
-  { name: 'dark-page-light-os', args: ['--scheme=light', '--bg=#1f1e1d'], tone: 'tone-dark', sky: true },
+  { name: 'light-page-dark-os', args: ['--toggle', '--drag', '--options', '--fetchsem', '--report'], tone: 'tone-light', track: [232, 229, 242], sky: true, extra: true },
+  { name: 'dark-page-light-os', args: ['--scheme=light', '--bg=#1f1e1d', '--barcolours'], tone: 'tone-dark', sky: true },
   { name: 'rgb-page', args: ['--bg=rgb(250, 249, 245)', '--scheme=light'], tone: 'tone-light', track: [232, 229, 242], sky: true },
   { name: 'weather-off', args: ['--settings={"weatherPlace":null}'], tone: 'tone-light', sky: false },
   { name: 'big-chat', args: ['--msgs=4000', '--perf', '--off'], tone: 'tone-light', sky: true },
@@ -89,6 +89,11 @@ for (const s of scenarios) {
     for (const k of ['input', 'toolcard', 'dlg']) if (a[k] !== 1) fail(`${s.name}: ${k} alpha ${a[k]}, want 1`);
   } else eq('sky', d.sky, false);
   if (s.extra) {
+    if (!d.report || d.report.open !== true) fail(`${s.name}: the details panel should open: ${JSON.stringify(d.report)}`);
+    else {
+      if (d.report.reportBtn) fail(`${s.name}: the details panel should no longer have a "Copy page report" button (it is in Settings)`);
+      if (d.report.closedAfterIdle !== true) fail(`${s.name}: the details panel should close by itself after 10 s idle: ${JSON.stringify(d.report)}`);
+    }
     eq('fetch semantics', d.fetchsem, { r1: 404, r2: 'TypeError', r3: 200, nested: 200 });
     eq('options stale write keeps the new position', d.optionsStale && d.optionsStale.meterStyle, 'bar-right');
     eq('drag stored', d.drag && d.drag.stored, 'bar-left');
@@ -101,6 +106,11 @@ for (const s of scenarios) {
     want('a strip that holds a menu is not frosted', d.frostWithMenu, ['hdr', 'cInner']);
     want('frost returns when the menu closes', d.frostMenuGone, ['hdr', 'cOuter', 'cInner']);
     want('frost off removes every blur', d.frostOff, []);
+  }
+  if (s.name === 'dark-page-light-os') { // custom bar colours reach the bar and are removed again
+    const b = d.barColour || {};
+    if (b.pink !== 'rgb(255, 79, 163)') fail(`${s.name}: a chosen "plenty left" colour should paint the bar: ${JSON.stringify(b)}`);
+    if (!b.before || b.after !== b.before) fail(`${s.name}: removing the colour should restore the default: ${JSON.stringify(b)}`);
   }
   if (s.headtheme) { // a theme switched by a <style> added to <head> only: the meter follows and the strips stay cleared
     const h = d.afterHeadTheme || {};

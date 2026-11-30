@@ -92,7 +92,7 @@ The `www.` and bare-domain entries are listed separately because Chrome match pa
 Requested only when you click **Add site** in Settings for a specific site you want measured, and Chrome then asks for that one origin (for example `https://example-ai.com/*`). It is never granted up front and the extension does nothing on a site you have not added.
 
 ### Location (no permission in the manifest)
-The **Use my location** button in Settings → Weather uses Chrome's normal location prompt, shown by Chrome itself. The position is read once, rounded to two decimals (about 1 km) straight away, and only the rounded value is kept. Typing a city never needs it, and the weather works without it.
+The **Use my location** button in Settings → Appearance uses Chrome's normal location prompt, shown by Chrome itself. The position is read once, rounded to two decimals (about 1 km) straight away, and only the rounded value is kept. Typing a city never needs it, and the weather works without it.
 
 ### Remote code
 **No.** All code ships in the package, including the weather sky (one shader, no images). Nothing is downloaded and executed.

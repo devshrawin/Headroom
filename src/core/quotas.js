@@ -42,7 +42,7 @@
 
   // The weather sky is injected into a tab only when the weather is switched on (see content.js / background.js).
   AM.WEATHER_FILES = ['src/core/sky-palette.js', 'src/core/weather-sky.js']; // the palette first: the sky reads it
-  // The fluid background (Settings > Weather > Background) draws its own canvas and borrows everything else (clearing the page
+  // The fluid background (Settings > Appearance > Background) draws its own canvas and borrows everything else (clearing the page
   // backdrops, the text colour, the message-box plate) from the sky, so it is the same files plus its own renderer.
   AM.FLUID_FILES = [...AM.WEATHER_FILES, 'src/core/fluid-sim.js'];
 
@@ -95,6 +95,15 @@
     return [];
   };
 
+  // Custom colours for the usage levels on the bar and the panel: '#rrggbb' only, anything else is dropped. (The levels are also told apart
+  // by shape, so colour is never the only signal.)
+  AM.BAR_LEVELS = ['ok', 'close', 'crit', 'empty'];
+  AM.cleanBarColours = (v) => {
+    const out = {};
+    for (const k of AM.BAR_LEVELS) { const x = v && typeof v === 'object' ? v[k] : null; if (typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x)) out[k] = x.toLowerCase(); }
+    return out;
+  };
+
   AM.DEFAULT_SETTINGS = {
     widget: true,
     chatStats: true,
@@ -107,6 +116,9 @@
     weatherUnits: 'c', // 'c' | 'f'
     weatherStrength: 1, // 0.2 .. 1: how strongly the sky shows through the page
     weatherStyle: 'sky', // 'sky' (the real weather) | 'fluid' (a dark, cursor-following fluid simulation)
+    panelAutoClose: true, // close the on-page details panel after 10 seconds without any use of it
+    resetFormat: 'clock', // how reset times read: 'clock' (resets at 5:23 PM) | 'left' (resets in 3h 20m)
+    barColours: {}, // custom level colours for the bar ({ ok, close, crit, empty } as #rrggbb); empty = the defaults
     frostedStrips: false, // blur the page behind the cleared header and composer strips (off by default)
     weatherForce: null, // Settings → "Try a look": { weather?, season?, tod? } instead of the real thing
     quotas: AM.DEFAULT_QUOTAS,
@@ -148,6 +160,9 @@
     weatherStrength: typeof (s && s.weatherStrength) === 'number' && isFinite(s.weatherStrength) ? Math.min(1, Math.max(0.2, s.weatherStrength)) : 1,
     weatherStyle: s && s.weatherStyle === 'fluid' ? 'fluid' : 'sky',
     frostedStrips: !!(s && s.frostedStrips === true),
+    barColours: AM.cleanBarColours(s && s.barColours),
+    panelAutoClose: !(s && s.panelAutoClose === false),
+    resetFormat: s && s.resetFormat === 'left' ? 'left' : 'clock',
     weatherForce: cleanForce(s && s.weatherForce),
     thresholds: cleanThresholds(s && s.thresholds),
     customSites: cleanSites(s && s.customSites),

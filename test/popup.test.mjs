@@ -34,3 +34,13 @@ test('usageLevel: ok under 75, close from 75, crit from 90, empty at 100 or on a
   assert.equal(lv(undefined), 'unk');
   assert.equal(lv(10, { source: 'banner' }), 'empty');
 });
+
+test('reset time can read as a clock time or as time left', () => {
+  const now = Date.now(), H = 3600e3;
+  assert.match(AM.resetText({ resetAt: now + 3 * H + 20 * 60e3, source: 'real' }, now, 'left'), /^resets in 3h 2\dm$/);
+  assert.match(AM.resetText({ resetAt: now + 3 * H, source: 'estimate' }, now, 'left'), /^next frees in /);
+  assert.match(AM.resetText({ resetAt: now + 3 * H, source: 'real' }, now), /^resets at /, 'clock is the default');
+  assert.equal(AM.resetWhen(null, now, 'left'), '');
+  assert.equal(AM.mergeSettings({ resetFormat: 'left' }).resetFormat, 'left');
+  assert.equal(AM.mergeSettings({ resetFormat: 'x' }).resetFormat, 'clock');
+});

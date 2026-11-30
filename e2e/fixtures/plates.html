@@ -56,6 +56,18 @@
   /* v=wide:     the whole composer strip is painted (full window width), in a colour that is NOT the page colour: the pale
                   panels at the left and right of the message box. The column itself is cleared by the page-colour rules. */
   .v-wide .composer { background: var(--plate); }
+  /* v=gutters / gutters-pe: the composer area is a grid with a pale side cell at the left and one at the right of the column (each
+     about 19% of the window, so no full-width strip rule matches); with -pe the cells are decoration only (pointer-events: none),
+     which hit-testing never returns. */
+  .gl, .gr { display: none; }
+  .v-gutters .gl, .v-gutters .gr, .v-gutters-pe .gl, .v-gutters-pe .gr { display: block; position: absolute; bottom: 0; height: 118px; width: 13%; background: var(--plate); }
+  .gl { left: 0; } .gr { right: 0; }
+  /* v=fillers: the real page's proportions (each filler 9.9% of the window, a hair under the old 10% rule) */
+  .v-fillers .gl, .v-fillers .gr { display: block; position: absolute; bottom: 0; height: 84px; width: 9.9%; background: var(--plate); }
+  .v-gutters-pe .gl, .v-gutters-pe .gr { pointer-events: none; }
+  /* v=ring: the real claude.ai hairline: a 2 px full-width element above the message box (page colour, decoration only: pointer-events none) */
+  .ring { display: none; }
+  .v-ring .ring { display: block; position: absolute; left: 1%; right: 1%; top: -2px; height: 2px; background: var(--plate); pointer-events: none; }
   /* a model menu that opens above the composer must keep its paint */
   [role=menu] { position: absolute; right: 40px; bottom: 120px; width: 220px; height: 90px; background: var(--bg-000); border-radius: 0; }
 </style>
@@ -65,6 +77,7 @@
   <header id="hdr"><b>Plate fixture</b></header>
   <div class="scroller"><div class="col">MSGS</div></div>
   <div class="composer" id="composer">
+    <div class="gl"></div><div class="gr"></div><div class="ring"></div>
     <div class="cwrap" id="cwrap">
       <div class="plate" id="plate"></div>
       <div class="frame" id="frame">

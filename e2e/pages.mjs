@@ -128,14 +128,14 @@ try {
     const navText = (pageId) => page.locator(`#nav a[href="#${pageId}"] .nav-s`).innerText();
 
     await check('switches toggle and persist', async () => {
-      const bySection = { weather: ['weather', 'frostedStrips'], meter: ['widget', 'chatStats'], alerts: ['notify'], help: ['debug'] };
+      const bySection = { weather: ['weather', 'frostedStrips'], meter: ['widget', 'panelAutoClose', 'chatStats'], alerts: ['notify'], help: ['debug'] };
       for (const [sec, keys] of Object.entries(bySection)) {
         await reset();
         await optionsAt(sec);
         for (const k of keys) {
           const loc = page.locator(`input[type=checkbox][data-k="${k}"]`);
           const lab = page.locator(`label.sw:has(input[data-k="${k}"])`);
-          const DEF = { weather: true, frostedStrips: false, widget: true, chatStats: true, notify: true, debug: false };
+          const DEF = { weather: true, frostedStrips: false, widget: true, panelAutoClose: true, chatStats: true, notify: true, debug: false };
           const before = (await settings())[k] ?? DEF[k];
           await lab.click();
           ok(await waitFor(async () => ((await settings())[k] ?? DEF[k]) === !before), `${k} did not persist after click (was ${before})`);
@@ -186,6 +186,33 @@ try {
       await page.locator('label.sw:has(input[data-k="weather"])').click();
       ok(await waitFor(async () => (await navText('weather')) === 'Off'), 'Weather summary should say Off');
     });
+    await check('Appearance: section name, bar colour presets, pickers, reset', async () => {
+      await reset();
+      await optionsAt('weather');
+      eq(await page.locator('#main h1').innerText(), 'Appearance', 'section title');
+      ok((await page.locator('#nav').innerText()).includes('Appearance'), 'the sidebar names the section Appearance');
+      // a preset saves its four colours, marks itself pressed, and the pickers show them
+      await page.locator('[data-act="colourPreset"][data-preset="neon"]').click();
+      ok(await waitFor(async () => { const b = (await settings()).barColours; return b && b.ok === '#39ff14' && b.crit === '#ff7a00' && b.empty === '#ff0055'; }), 'the Neon green preset did not save');
+      eq(await page.locator('[data-preset="neon"]').getAttribute('aria-pressed'), 'true', 'the chosen preset is marked pressed');
+      eq(await page.locator('#col-ok').inputValue(), '#39ff14', 'the picker shows the preset colour');
+      // one colour picked by hand (the picker's own events), kept next to the preset's others, then persisted across a reload
+      await page.locator('#col-ok').evaluate((el) => { el.value = '#ff4fa3'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+      ok(await waitFor(async () => (await settings()).barColours && (await settings()).barColours.ok === '#ff4fa3'), 'a picked colour was not saved');
+      eq((await settings()).barColours.crit, '#ff7a00', 'the other levels keep their colours');
+      await page.reload(); await page.waitForSelector('#col-ok');
+      eq(await page.locator('#col-ok').inputValue(), '#ff4fa3', 'the picked colour survives a reload');
+      eq(await page.locator('[data-preset="neon"]').getAttribute('aria-pressed'), 'false', 'no preset is pressed once a colour was changed by hand');
+      // the default preset and the reset button both clear them
+      await page.locator('[data-act="colourPreset"][data-preset="pink"]').click();
+      ok(await waitFor(async () => (await settings()).barColours && (await settings()).barColours.ok === '#ff4fa3'), 'the Pink preset did not save');
+      await page.locator('[data-act="colourReset"]').click();
+      ok(await waitFor(async () => { const b = (await settings()).barColours; return b && Object.keys(b).length === 0; }), '"Back to the default colours" did not clear the colours');
+      // search finds it
+      await page.fill('#nav-q', 'neon');
+      await page.waitForTimeout(300);
+      ok((await page.locator('#main').innerText()).toLowerCase().includes('bar colours'), 'search for "neon" should find the bar colours');
+    });
     await check('slider saves', async () => {
       await reset();
       await optionsAt('weather');
@@ -225,6 +252,34 @@ try {
       await page.fill('#nav-q', '');
       await page.waitForSelector('#main .page-h');
       ok(!/Results for/.test(await page.locator('#main h1').innerText()), 'clearing the search should show the page again');
+    });
+    await check('reset time format persists', async () => {
+      await reset();
+      await optionsAt('meter');
+      await page.locator('label:has(input[data-k="resetFormat"][value="left"])').click();
+      ok(await waitFor(async () => (await settings()).resetFormat === 'left'), 'resetFormat left not saved');
+      await page.locator('label:has(input[data-k="resetFormat"][value="clock"])').click();
+      ok(await waitFor(async () => (await settings()).resetFormat === 'clock'), 'resetFormat clock not saved');
+    });
+    await check('bar colour ranges follow the notification thresholds', async () => {
+      await reset({ thresholds: [50, 75, 100] });
+      await optionsAt('weather');
+      const txt = await page.locator('main, body').first().innerText();
+      ok(/under 50%/.test(txt) && /50% to 74%/.test(txt) && /75% to 99%/.test(txt), 'colour ranges should read 50 / 75 for thresholds 50,75,100: ' + txt.slice(0, 0));
+      await reset();
+      await optionsAt('weather');
+      const t2 = await page.locator('main, body').first().innerText();
+      ok(/under 75%/.test(t2) && /75% to 89%/.test(t2) && /90% to 99%/.test(t2), 'colour ranges should read 75 / 90 by default');
+    });
+    await check('typing thresholds updates the colour ranges live and saves', async () => {
+      await reset();
+      await optionsAt('alerts');
+      const t = page.locator('input[data-k="thresholds"]');
+      await t.fill('');
+      await t.pressSequentially('40, 60, 100');
+      ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[40,60,100]'), 'thresholds not saved while typing');
+      const hint = await page.locator('#lvl-hint').innerText();
+      ok(/under 40%/.test(hint) && /40% to 59%/.test(hint) && /60% to 99%/.test(hint), 'hint did not follow the thresholds: ' + hint);
     });
     await check('thresholds save, reject junk', async () => {
       await reset();
@@ -310,7 +365,7 @@ try {
       await page.waitForFunction(() => document.querySelector('#main h1').textContent === 'Other AI sites');
       eq(await page.evaluate(() => location.hash), '#sites', 'hash after clicking the sidebar');
       await optionsAt('nonsense');
-      eq(await page.locator('#main h1').innerText(), 'Weather', 'unknown hash -> Weather');
+      eq(await page.locator('#main h1').innerText(), 'Appearance', 'unknown hash -> Appearance (the first section; it used to be called Weather)');
     });
     await check('buttons: locate, search city, add site (invalid), copy/clear log', async () => {
       await reset();

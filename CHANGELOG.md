@@ -2,6 +2,19 @@
 
 All notable changes to Headroom (called AI Meter before 1.0.0). Versions follow `manifest.json`.
 
+## 2.0.1 — 2026-11-30
+
+### Fixed
+- **Pale side panels beside the message box.** (Confirmed on a real claude.ai page: two absolutely positioned fillers, 127 px each in a 1280 px window, i.e. 9.9% of the width: just under the first version of the rule's "a tenth of the window" threshold, and they had their own white paint so they were kept as "islands".) Some chat pages build the composer area as a grid with a pale cell at the left and one at the right of the message box. Each cell is only a fraction of the window wide (far less than the "wide strip" rules look for) and sits beside the box, not around it, so nothing cleared them. The full page walk and the hit tests now recognise a side piece of the composer area (at least 4% of the window and 48 px wide, reaching the bottom edge, beside the box, no text of its own, not interactive) and clear it, including when it is decoration only (`pointer-events: none`). New regression cases `gutters@far`, `gutters@dark` and `gutters-pe@dark` in `e2e/plates.mjs`: on 2.0.0 both margins stay 100% white, on 2.0.1 0%.
+- **The thin white line above the message box.** Confirmed on a real claude.ai page: a 2 px, full-width element with the page colour (`absolute inset-x-0 bottom-0 h-[…] bg-page`, `pointer-events: none`) appears along the top edge of the composer once the conversation is scrolled up. It is under 8 px high, so the scans skipped it, and because it paints white it was kept as an "island". A thin (under 8 px), wide (40% of the window or more), painted element right at the top edge of the message box is now cleared, hit-testable or not. New regression cases `ring@dark` and `ring@far` in `e2e/plates.mjs`: on 2.0.0 and the first 2.0.1 build the line stays (marked as an island, 40% white in the band), on this build it is cleared.
+
+### Added
+- **Reset time: your choice** (Settings → Meter → Reset time shows): the bar, the panel and the alerts can say when a limit frees up as a clock time ("resets at 5:23 PM", the default) or as time left ("resets in 3h 20m"). Stored as `resetFormat`.
+- **Bar colours follow your notification thresholds.** The levels (and the notches on the bar) now change at the last two thresholds below 100 (75 and 90 by default), and the ranges on the Bar colours card update as you edit them.
+- **The details panel closes by itself** after 10 seconds of no use (Settings → Meter → Close the panel by itself). The "Copy page report" button moved to Settings → Help and debug.- **Bar colours** (Settings → Appearance → Bar colours): presets (Default, Pink, Neon green, Ocean, Sunset, Mono) and your own colour for each level (plenty left, getting close, nearly out, limit reached). They colour the bar, the glyphs and the details panel on every site, live; the levels still differ by shape (dot, half dot, triangle, square), so colour is never the only signal. Stored as `barColours` (only `#rrggbb` values are kept, in export and import too).
+- The Settings section formerly called **Weather** is now **Appearance** (it holds the background and the bar colours). The address `options.html#weather` still works.
+- **Copy page report** (Settings → Help and debug, while the background is on): copies the layout around the message box (tag, id and class names, colours, sizes, positions and Headroom's own marks; never any text) so a display problem on a page we cannot see can be traced. Nothing is sent anywhere. The same script for the DevTools Console is in `tools/diagnose/composer-strip.js`.
+
 ## 2.0.0 — 2026-11-27
 
 The big one: a redesigned Settings and Welcome, a second background (Fluid), and the message-box fixes of 1.4.6 and 1.4.7, together.

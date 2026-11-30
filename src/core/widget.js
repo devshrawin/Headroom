@@ -72,9 +72,9 @@
     .rt { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
     .v { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; font-weight: 700; }
     .bar { position: relative; height: 6px; border-radius: 3px; background: var(--hr-track); margin: 6px 0 5px; overflow: hidden; }
-    /* the 75% and 90% notches are gaps cut out of the bar, so the page behind shows through */
-    .notched { -webkit-mask-image: linear-gradient(90deg, #000 calc(75% - 1px), transparent calc(75% - 1px), transparent calc(75% + 1px), #000 calc(75% + 1px), #000 calc(90% - 1px), transparent calc(90% - 1px), transparent calc(90% + 1px), #000 calc(90% + 1px));
-      mask-image: linear-gradient(90deg, #000 calc(75% - 1px), transparent calc(75% - 1px), transparent calc(75% + 1px), #000 calc(75% + 1px), #000 calc(90% - 1px), transparent calc(90% - 1px), transparent calc(90% + 1px), #000 calc(90% + 1px)); }
+    /* the notches (where the level changes: 75% and 90% by default, set from the notification thresholds) are gaps cut out of the bar, so the page behind shows through */
+    .notched { -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) + 1px), #000 calc(var(--hr-n2, 90%) + 1px));
+      mask-image: linear-gradient(90deg, #000 calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) + 1px), #000 calc(var(--hr-n2, 90%) + 1px)); }
     .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; transition: width var(--hr-dur-fill) var(--hr-ease); }
     .f-ok { background: var(--hr-ok); } .f-close { background: var(--hr-close); } .f-empty { background: var(--hr-empty); }
     .f-crit { background: repeating-linear-gradient(135deg, var(--hr-crit) 0 3px, var(--hr-crit-2) 3px 6px); }
@@ -113,8 +113,8 @@
     .wrap.edge.left .pill.edge .fill, .wrap.edge.right .pill.edge .fill { top: auto; bottom: 0; left: 0; right: 0; width: auto; }
     .wrap.edge.left .pill.edge .f-unk, .wrap.edge.right .pill.edge .f-unk { height: 100% !important; width: auto !important; top: 0; bottom: 0; left: 2px; right: 2px;
       background: repeating-linear-gradient(0deg, var(--hr-unk) 0 8px, transparent 8px 16px); }
-    .wrap.edge.left .trk.notched, .wrap.edge.right .trk.notched { -webkit-mask-image: linear-gradient(0deg, #000 calc(75% - 1px), transparent calc(75% - 1px), transparent calc(75% + 1px), #000 calc(75% + 1px), #000 calc(90% - 1px), transparent calc(90% - 1px), transparent calc(90% + 1px), #000 calc(90% + 1px));
-      mask-image: linear-gradient(0deg, #000 calc(75% - 1px), transparent calc(75% - 1px), transparent calc(75% + 1px), #000 calc(75% + 1px), #000 calc(90% - 1px), transparent calc(90% - 1px), transparent calc(90% + 1px), #000 calc(90% + 1px)); }
+    .wrap.edge.left .trk.notched, .wrap.edge.right .trk.notched { -webkit-mask-image: linear-gradient(0deg, #000 calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) + 1px), #000 calc(var(--hr-n2, 90%) + 1px));
+      mask-image: linear-gradient(0deg, #000 calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) - 1px), transparent calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n1, 75%) + 1px), #000 calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) - 1px), transparent calc(var(--hr-n2, 90%) + 1px), #000 calc(var(--hr-n2, 90%) + 1px)); }
     .wrap.edge.left .pill.edge .info, .wrap.edge.right .pill.edge .info { top: 50%; bottom: auto; transform: translateY(-50%); margin: 0; }
     .wrap.edge.left .pill.edge .info { left: 100%; right: auto; margin-left: 10px; }
     .wrap.edge.right .pill.edge .info { right: 100%; left: auto; margin-right: 10px; }
@@ -200,7 +200,7 @@
   };
 
   // usage levels: ok under 75, close 75-89, crit 90-99, empty 100 (or a banner hit), unk = no number
-  const levelOf = AM.usageLevel;
+  const levelOf = (m, pct) => AM.usageLevel(m, pct, AM.levelBounds(lastSettings.thresholds));
   const LEVEL_WORDS = { ok: 'plenty left', close: 'getting close', crit: 'nearly out', empty: 'limit reached', unk: '' };
   const problemKind = (p) => (p && p.kind === 'signin' ? 'unk' : 'problem');
 
@@ -220,7 +220,11 @@
     style.textContent = CSS;
     styleEl = style;
     wrap = el('div', 'wrap edge');
+    appliedColours = '';
+    for (const t of ['pointermove', 'pointerdown', 'keydown', 'focusin', 'wheel', 'touchstart']) wrap.addEventListener(t, () => { if (expanded) armIdle(); }, { passive: true });
     panelBox = el('div', 'pbox');
+    panelBox.addEventListener('pointerenter', () => { hovering = true; clearIdle(); });
+    panelBox.addEventListener('pointerleave', () => { hovering = false; armIdle(); });
     pill = el('div', 'pill edge');
     pill.title = 'Headroom — click for details';
     pill.setAttribute('role', 'button');
@@ -250,6 +254,34 @@
     const pos = { top: 'left:0;right:0;top:0;bottom:auto', bottom: 'left:0;right:0;bottom:0;top:auto', left: 'top:0;bottom:0;left:0;right:auto', right: 'top:0;bottom:0;right:0;left:auto' }[mode];
     host.style.cssText = `position:fixed;${pos};margin:0;padding:0;transform:none;z-index:2147483646;`;
     wrap.className = 'wrap edge ' + mode + (dragging ? ' dragging' : '') + (tone ? ' tone-' + tone : '');
+  }
+
+  // The details panel closes by itself after 10 seconds without any use (Settings > Meter > "Close the panel by itself"). Any pointer
+  // movement, click, key press, focus or scroll on the widget counts as use, and so does resting the pointer over the panel.
+  let idleT = 0, hovering = false;
+  const clearIdle = () => { if (idleT) { clearTimeout(idleT); idleT = 0; } };
+  function armIdle() {
+    clearIdle();
+    if (!expanded || hovering || AM.dead || lastSettings.panelAutoClose === false) return;
+    idleT = setTimeout(() => { idleT = 0; if (expanded && !hovering && !dragging) { expanded = false; render(); } }, AM.PANEL_IDLE_MS || 10000);
+  }
+
+  // Custom level colours (Settings > Appearance > Bar colours): set on the wrap, so the bar, the glyphs and the panel all follow them.
+  // The shape of each level stays (dot, half dot, triangle, square), so the colour is never the only signal.
+  const BAR_VARS = { ok: '--hr-ok', close: '--hr-close', crit: '--hr-crit', empty: '--hr-empty' };
+  const darker = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  let appliedColours = '';
+  function applyBarColours() {
+    if (!wrap) return;
+    const c = AM.cleanBarColours ? AM.cleanBarColours(lastSettings.barColours) : {};
+    const sig = JSON.stringify(c);
+    // where the levels change (the notches on the bar) follows the notification thresholds
+    const lb = AM.levelBounds(lastSettings.thresholds);
+    wrap.style.setProperty('--hr-n1', lb.close + '%'); wrap.style.setProperty('--hr-n2', lb.crit + '%');
+    if (sig === appliedColours) return;
+    appliedColours = sig;
+    for (const k of Object.keys(BAR_VARS)) { if (c[k]) wrap.style.setProperty(BAR_VARS[k], c[k]); else wrap.style.removeProperty(BAR_VARS[k]); }
+    if (c.crit) wrap.style.setProperty('--hr-crit-2', darker(c.crit, .62)); else wrap.style.removeProperty('--hr-crit-2'); // the second stripe of the "nearly out" pattern
   }
 
   // The page's look ('light' | 'dark' | null when unknown), re-read on every render: sites switch themes, and the
@@ -313,6 +345,7 @@
   }
 
   function unmount() {
+    clearIdle(); hovering = false;
     if (host) host.remove();
     host = root = wrap = panelBox = pill = info = barFill = barTrack = null;
     clearInterval(ticker);
@@ -416,7 +449,7 @@
     else v.textContent = value;
     rt.append(el('span', null, m.label), v);
     row.append(rt);
-    const reset = AM.resetText(m, now);
+    const reset = AM.resetText(m, now, lastSettings.resetFormat);
     if (pct != null) {
       const bar = el('div', level === 'empty' ? 'bar' : 'bar notched');
       bar.setAttribute('role', 'progressbar');
@@ -443,7 +476,7 @@
 
   function renderPanel(meters, now) {
     panelBox.textContent = '';
-    if (!expanded) return;
+    if (!expanded) { clearIdle(); hovering = false; return; }
     const panel = el('div', 'panel');
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', last.name + ' usage details');
@@ -484,6 +517,7 @@
     }
     panel.append(foot);
     panelBox.append(panel);
+    if (!idleT && !hovering) armIdle(); // (a data refresh re-renders the panel: it must not restart the countdown)
   }
 
   const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -491,6 +525,7 @@
   function render() {
     if (!root) return;
     applyTone();
+    applyBarColours();
     const meters = AM.sortMeters(last.meters);
     const now = Date.now();
     const top = AM.primaryMeter(meters);
@@ -506,8 +541,8 @@
       if (!top) say = desc ? lowerFirst(desc.title) : 'no usage data yet';
       else {
         say = topPct != null ? Math.round(topPct) + '% used' + (LEVEL_WORDS[level] ? ', ' + LEVEL_WORDS[level] : '') : AM.meterValue(top);
-        const left = top.resetAt ? AM.formatClock(top.resetAt, now) : '';
-        if (left) say += ', resets at ' + left;
+        const left = top.resetAt ? AM.resetWhen(top.resetAt, now, lastSettings.resetFormat) : '';
+        if (left) say += ', resets ' + left;
         if (desc) say += '. ' + desc.title;
       }
       const act = expanded ? 'Close details.' : 'Open details.';
@@ -536,8 +571,8 @@
       info.append(el('span', 'pct', AM.meterValue(top)));
     }
     if (top && topPct != null) {
-      const rt = top.resetAt ? AM.formatClock(top.resetAt, now) : '';
-      if (rt) info.append(el('span', 'sub', '· resets at ' + rt));
+      const rt = top.resetAt ? AM.resetWhen(top.resetAt, now, lastSettings.resetFormat) : '';
+      if (rt) info.append(el('span', 'sub', '· resets ' + rt));
     }
     if (desc && top) {
       const flagBox = glyphBox('problem', 'unk');

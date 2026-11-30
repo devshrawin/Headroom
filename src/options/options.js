@@ -32,7 +32,7 @@ const IC = {
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${IC[n]}"></path></svg>`;
 const PAGES = [
-  { id: 'weather', label: 'Weather', icon: 'sun', title: 'Weather', desc: 'A living background behind your AI chat: your real weather, or a swirling fluid.' },
+  { id: 'weather', label: 'Appearance', icon: 'sun', title: 'Appearance', desc: 'How Headroom looks: a living background behind your AI chat (your real weather, or a swirling fluid) and the colours of the usage bar.' },
   { id: 'meter', label: 'Meter', icon: 'gauge', title: 'Meter', desc: 'The thin usage bar along the edge of the page.' },
   { id: 'limits', label: 'Limits', icon: 'sliders', title: 'Estimate limits', desc: 'For sites that show no usage, Headroom counts your messages against limits you set.' },
   { id: 'alerts', label: 'Notifications', icon: 'bell', title: 'Notifications', desc: 'Desktop alerts as a limit fills up and when it resets.' },
@@ -41,7 +41,7 @@ const PAGES = [
   { id: 'help', label: 'Help and debug', icon: 'help', title: 'Help and debug', desc: 'Version, privacy, and the debug log for when a number looks wrong.' },
 ];
 const INDEX = [
-  ['Show the weather', 'weather'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
+  ['Show the background', 'weather'], ['Close the details panel by itself after 10 seconds', 'meter'], ['Page report: copy the layout of a page to trace a display problem', 'help'], ['Bar colours and presets: pink, neon green and more', 'weather'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
   ['Frosted strips', 'weather'], ['Try a look: weather, season, time of day', 'weather'], ['Show the meter', 'meter'], ['Meter position: top, bottom, left or right', 'meter'], ['Chat length and cache details', 'meter'],
   ['Estimate limits and rules', 'limits'], ['Notification thresholds', 'alerts'], ['Desktop notifications', 'alerts'], ['Add a site', 'sites'],
   ['Export settings', 'data'], ['Import settings', 'data'], ['Restore defaults', 'data'], ['Clear usage data', 'data'], ['Debug log', 'help'], ['Privacy policy', 'help'],
@@ -141,13 +141,14 @@ async function weatherPage() {
   return `<div class="wx" data-bg="${bg}">
   ${head(PAGES[0])}
   <section class="card hero" aria-labelledby="h-bg">
-    ${row('Show the weather', 'A background behind the chat on the AI sites you use. It never blocks the page or your clicks.', sw('weather', 'On', S.weather), 'master')}
+    ${row('Show the background', 'A background behind the chat on the AI sites you use. It never blocks the page or your clicks.', sw('weather', 'On', S.weather), 'master')}
     <div class="hero-pick">
       <div class="hero-h"><h2 class="card-t" id="h-bg">Background</h2><p class="card-d">Pick one. Only one is active at a time.</p></div>
       ${bgPicker(bg)}
     </div>
   </section>
   ${grid(
+    colourCard(),
     card('Your place', `
       ${row('Where the weather is for', 'Pick one of the two ways.', `<div>${placeHtml}</div>`)}
       <div class="set-row stack"><div class="set-c">
@@ -216,6 +217,31 @@ async function searchCity() {
     box._list = list;
   } catch (e) { if (msg) msg.textContent = 'Search failed: ' + e.message; }
 }
+// Asks the AI tab you used last for its page report (the content script answers; nothing is read from the page here) and copies it.
+async function pageReport() {
+  const say = (t) => { const m = $('#rmsg'); if (m) m.textContent = t; };
+  say('Looking for an open AI tab…');
+  try {
+    const hosts = [...AM.PROVIDERS.flatMap((p) => p.hosts), ...((S && S.customSites) || []).map((x) => x.host)];
+    const tabs = await chrome.tabs.query({ url: hosts.flatMap((h) => ['https://' + h + '/*', 'https://*.' + h + '/*']) });
+    if (!tabs.length) return say('Open one of your AI sites in another tab first, then press this again.');
+    tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    let r = null;
+    try { r = await chrome.tabs.sendMessage(tabs[0].id, { type: 'headroom:pageReport' }); } catch {}
+    if (!r || !r.ok) return say(r && r.error === 'off' ? 'The background is off in that tab. Turn it on (Appearance), reload the tab, and try again.' : 'That tab did not answer. Reload it and try again.');
+    let ok = false;
+    try { await navigator.clipboard.writeText(r.text); ok = true; } catch {}
+    if (!ok) {
+      try { const ta = document.createElement('textarea'); ta.value = r.text; ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch {}
+    }
+    say(ok ? 'Copied the report from ' + (r.host || 'that tab') + '. Paste it where you were asked for it.' : 'Chrome did not allow copying.');
+  } catch (e) { say('Could not copy the report (' + String((e && e.message) || e).slice(0, 80) + ').'); }
+}
+function setColour(level, value) {
+  if (!AM.BAR_LEVELS.includes(level)) return;
+  S.barColours = AM.cleanBarColours({ ...AM.cleanBarColours(S.barColours), [level]: value });
+  save();
+}
 function pickForce() {
   const w = $('#f-w').value, s = $('#f-s').value, t = $('#f-t').value;
   const out = {};
@@ -227,6 +253,37 @@ function pickForce() {
 }
 
 // ---------- meter, alerts ----------
+// ---------- bar colours ----------
+const COLOUR_DEFAULTS = { ok: '#16794a', close: '#a85a00', crit: '#c42b2b', empty: '#7d1d3f' }; // the light-page defaults of the widget
+// (the ranges are worked out from the notification thresholds, see colourLevels())
+const colourLevels = () => { const b = AM.levelBounds(S.thresholds); return [['ok', 'Plenty left', 'under ' + b.close + '%'], ['close', 'Getting close', b.close + '% to ' + (b.crit - 1) + '%'], ['crit', 'Nearly out', b.crit + '% to 99%'], ['empty', 'Limit reached', '100%']]; };
+// the one-line summary under the Thresholds field, and every range label on the page, follow S.thresholds as it changes
+const levelSummary = () => colourLevels().map(([, label, when]) => label + ' ' + when).join(' · ');
+function syncLevelLabels() {
+  for (const [k, , when] of colourLevels()) document.querySelectorAll('[data-range="' + k + '"]').forEach((n) => { n.textContent = when; });
+  const h = $('#lvl-hint'); if (h) h.textContent = 'The bar changes colour at these points: ' + levelSummary();
+}
+const BAR_PRESETS = [
+  ['default', 'Default', {}],
+  ['pink', 'Pink', { ok: '#ff4fa3', close: '#ffb020', crit: '#ff3b5c', empty: '#b0003a' }],
+  ['neon', 'Neon green', { ok: '#39ff14', close: '#e6f000', crit: '#ff7a00', empty: '#ff0055' }],
+  ['ocean', 'Ocean', { ok: '#2fb6ff', close: '#7a8cff', crit: '#c04bff', empty: '#ff3d81' }],
+  ['sunset', 'Sunset', { ok: '#ffb347', close: '#ff7e5f', crit: '#e83e8c', empty: '#8e2de2' }],
+  ['mono', 'Mono', { ok: '#d9dce3', close: '#a9adb8', crit: '#7c8190', empty: '#555a69' }],
+];
+const sameColours = (a, b) => AM.BAR_LEVELS.every((k) => (a[k] || '') === (b[k] || ''));
+function colourCard() {
+  const cur = AM.cleanBarColours(S.barColours);
+  const presets = BAR_PRESETS.map(([id, label, c]) => {
+    const dots = AM.BAR_LEVELS.map((k) => `<i style="background:${c[k] || COLOUR_DEFAULTS[k]}"></i>`).join('');
+    return `<button type="button" class="preset" data-act="colourPreset" data-preset="${id}" aria-pressed="${sameColours(cur, c)}"><span class="preset-dots" aria-hidden="true">${dots}</span><span>${esc(label)}</span></button>`;
+  }).join('');
+  const rows = colourLevels().map(([k, label, when]) => `<div class="colour-row"><label for="col-${k}"><b>${label}</b> <span class="muted" data-range="${k}">${when}</span></label><span class="colour-in"><input type="color" id="col-${k}" data-colour="${k}" value="${cur[k] || COLOUR_DEFAULTS[k]}"><code id="colv-${k}">${cur[k] || 'default'}</code></span></div>`).join('');
+  return card('Bar colours', `
+    ${row('Presets', 'One click, then fine-tune below. The levels also differ by shape (dot, half dot, triangle, square), so colour is never the only signal.', `<div class="presets" role="group" aria-label="Colour presets">${presets}</div>`, 'stack')}
+    ${row('Your own colours', 'Pick any colour for each level of the bar and the details panel. The ranges follow your notification thresholds (Settings > Notifications).', `<div class="colours">${rows}</div><div class="row"><button class="btn sm" type="button" data-act="colourReset">Back to the default colours</button></div>`, 'stack')}`, { icon: 'gauge', sub: 'The usage bar and its panel, on every site.' });
+}
+
 function meterPage() {
   // [redesign] a small window that shows the bar on the chosen edge (pure CSS: it follows the radio buttons through :has)
   const demo = '<div class="edge-demo" aria-hidden="true"><div class="ed-win"><s></s><s class="r"></s><s></s><b class="ed-bar"><i></i></b></div></div>';
@@ -236,6 +293,8 @@ function meterPage() {
       ${row('Show the meter', 'Point at the bar for the percentage and when it resets, click it for the details.', sw('widget', 'On', S.widget))}
       ${row('Position', 'Which edge of the page the bar sits on. You can also drag the bar to another edge.', seg('meterStyle', [['bar-top', 'Top'], ['bar-bottom', 'Bottom'], ['bar-left', 'Left'], ['bar-right', 'Right']], S.meterStyle, 'Bar position'))}`, { icon: 'gauge', cls: 'meter-card' }),
     card('Details panel', `
+      ${row('Close the panel by itself', 'Closes the details panel after 10 seconds without any use of it (moving the pointer over it, clicking, typing or scrolling all count as use). Turn it off to keep the panel open until you close it.', sw('panelAutoClose', 'On', S.panelAutoClose))}
+      ${row('Reset time shows', 'How the bar, the panel and the alerts say when a limit frees up: the time it happens (resets at 5:23 PM) or how long is left (resets in 3h 20m).', seg('resetFormat', [['clock', 'Clock time'], ['left', 'Time left']], S.resetFormat, 'Reset time format'))}
       ${row('Chat details', 'Show the length of the open chat, the cache timer and the cost of your next message in the details panel (Claude, ChatGPT, Gemini).', sw('chatStats', 'On', S.chatStats))}`, { icon: 'info', sub: 'Opens when you click the bar.' }),
   )}`;
 }
@@ -246,7 +305,7 @@ function alertsPage() {
   ${grid(
     card('Alerts', `
       ${row('Desktop notifications', 'A notice when a limit crosses a threshold, and when it resets. They contain only the service, the meter and the percentage.', sw('notify', 'On', S.notify))}
-      ${row('Thresholds', 'Percent used, separated by commas.', `<input class="wide" type="text" data-k="thresholds" value="${esc(S.thresholds.join(', '))}" aria-label="Notification thresholds in percent">`)}`, { icon: 'bell' }),
+      ${row('Thresholds', 'Percent used, separated by commas. The bar changes colour at the same percentages: the last two below 100 are where "getting close" and "nearly out" start.', `<input class="wide" type="text" data-k="thresholds" value="${esc(S.thresholds.join(', '))}" aria-label="Notification thresholds in percent"><div id="lvl-hint" class="muted" role="status">The bar changes colour at these points: ${esc(levelSummary())}</div>`)}`, { icon: 'bell' }),
     card('What a notice looks like', sample, { icon: 'info', sub: 'Only the service, the meter and the percentage.' }),
   )}`;
 }
@@ -367,6 +426,8 @@ async function helpPage() {
     card('About', `
       ${row('Version', '', `<div>Headroom ${esc(chrome.runtime.getManifest().version)}</div>`)}
       ${row('Privacy', 'Everything stays on your computer. No account, no server, message text is never stored.', `<div><a href="https://github.com/devshrawin/Headroom/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Read the privacy policy</a></div>`)}`, { icon: 'help' }),
+    card('Page report', `
+      ${row('Copy page report', 'If the background looks wrong on a site (a pale strip, a stray line), keep that site open in another tab and press this. It copies only the layout around the message box (tag and class names, colours, sizes; never any text) and sends nothing anywhere. Then paste it where you were asked for it. The background must be on.', `<div class="row"><button class="btn" type="button" data-act="pageReport">Copy page report</button></div><div id="rmsg" class="muted" role="status"></div>`, 'stack')}`, { icon: 'info', sub: 'For tracing a display problem.' }),
     card('Debug log', `
       ${row('Recording', 'Records the shape of the usage requests (never message text) so a wrong number can be traced. Off by default.', sw('debug', 'Record the debug log', S.debug))}
       <div class="set-row stack"><div class="set-c"><pre class="log" id="log" tabindex="0" aria-label="Debug log">${esc(text)}</pre><div class="row"><button class="btn sm" type="button" data-act="copyLog">Copy</button><button class="btn sm" type="button" data-act="clearLog">Clear</button></div></div></div>`, { icon: 'sliders', cls: 'grow' }),
@@ -464,6 +525,9 @@ document.addEventListener('click', async (e) => {
     case 'locate': return useLocation();
     case 'search': return searchCity();
     case 'refresh': { status('Refreshing…'); try { await chrome.runtime.sendMessage({ type: 'headroom:weatherNow' }); } catch {} return render(); }
+    case 'pageReport': return pageReport();
+    case 'colourPreset': { const p = BAR_PRESETS.find((x) => x[0] === act.dataset.preset); if (!p) return; S.barColours = AM.cleanBarColours(p[2]); await saveNow(); status('Bar colours: ' + p[1]); return render(); }
+    case 'colourReset': S.barColours = {}; await saveNow(); status('Default bar colours'); return render();
     case 'live': S.weatherForce = null; await saveNow(); status('Showing the live weather'); return render();
     case 'addSite': return addSite();
     case 'export': {
@@ -495,6 +559,7 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.closest('#quotas') && t.dataset.f) return commitQuotas();
   if (t.id === 'f-w' || t.id === 'f-s' || t.id === 'f-t') return pickForce();
+  if (t.dataset && t.dataset.colour) { setColour(t.dataset.colour, t.value); return render(); } // the picker has closed: refresh the presets' pressed state
   const k = t.dataset && t.dataset.k;
   if (!k) return;
   let v;
@@ -506,12 +571,19 @@ document.addEventListener('change', (e) => {
     t.value = v.join(', ');
   } else v = t.value;
   S[k] = v;
+  if (k === 'thresholds') syncLevelLabels();
   // [redesign] switching the background shows or hides the sky-only cards in place (no re-render, focus stays put)
   if (k === BG_KEY) { const wx = t.closest('.wx'); if (wx) wx.dataset.bg = bgOf(); }
   save();
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.dataset && t.dataset.colour) { setColour(t.dataset.colour, t.value); const v = $('#colv-' + t.dataset.colour); if (v) v.textContent = t.value; return; } // live: open tabs follow while you drag
+  if (t.dataset && t.dataset.k === 'thresholds') { // live: the bar colours and their ranges follow every edit, no need to leave the field
+    const list = t.value.split(',').map((x) => Number(x.trim())).filter((n) => t.value.trim() && n > 0 && n <= 100);
+    if (list.length) { S.thresholds = list; syncLevelLabels(); save(); }
+    return;
+  }
   if (t.dataset && t.dataset.k === 'weatherStrength') {
     $('#strv').textContent = t.value + '%';
     S.weatherStrength = Number(t.value) / 100;

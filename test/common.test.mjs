@@ -181,3 +181,20 @@ test('parseReset understands weekday names and "tomorrow"', () => {
   assert.equal(AM.parseReset('resets at 5:00 PM', now) > now, true, 'plain times still work');
   assert.equal(AM.parseReset('try again in 3 hours', now), now + 3 * 3600e3, 'relative still wins');
 });
+
+test('levelBounds / usageLevel: the bar levels follow the notification thresholds (defaults 75 / 90)', () => {
+  assert.deepEqual(plain(AM.levelBounds([75, 90, 100])), { close: 75, crit: 90 });
+  assert.deepEqual(plain(AM.levelBounds([50, 75, 100])), { close: 50, crit: 75 }, 'the last two below 100');
+  assert.deepEqual(plain(AM.levelBounds([100, 75, 50, 90])), { close: 75, crit: 90 }, 'unsorted input, four thresholds: the last two below 100');
+  assert.deepEqual(plain(AM.levelBounds([60, 100])), { close: 60, crit: 80 }, 'one threshold: nearly out starts halfway to 100');
+  assert.deepEqual(plain(AM.levelBounds([100])), { close: 75, crit: 90 }, 'none below 100: the defaults');
+  assert.deepEqual(plain(AM.levelBounds([97])), { close: 97, crit: 99 });
+  assert.deepEqual(plain(AM.levelBounds(null)), { close: 75, crit: 90 });
+  assert.deepEqual(plain(AM.levelBounds([50, 50, 'x', -5, NaN, 75])), { close: 50, crit: 75 }, 'junk and duplicates are ignored');
+  const b = AM.levelBounds([50, 75, 100]);
+  const lv = (p) => AM.usageLevel({}, p, b);
+  assert.deepEqual([0, 49.9, 50, 74.9, 75, 99.9, 100].map(lv), ['ok', 'ok', 'close', 'close', 'crit', 'crit', 'empty']);
+  assert.equal(AM.usageLevel({}, 80), 'close', 'without bounds the old fixed levels apply');
+  assert.equal(AM.usageLevel({ source: 'banner' }, 10, b), 'empty');
+  assert.equal(AM.usageLevel({}, null, b), 'unk');
+});

@@ -335,3 +335,78 @@ test('the panel has a one-click "Turn off weather", and "Turn on weather" after 
   n.click();
   assert.equal(n.root.byClass('weather-btn').length, 0, 'no button until a place is set');
 });
+
+
+test('custom bar colours: set on the wrap as the level colours, the stripe colour follows the "nearly out" colour, and removing them restores the defaults', () => {
+  const w = loadWidget();
+  w.update('Claude', [real(40)], { barColours: { ok: '#ff4fa3', crit: '#ff0000' } });
+  const wrap = w.root.byClass('wrap')[0];
+  assert.equal(wrap.style.props['--hr-ok'], '#ff4fa3');
+  assert.equal(wrap.style.props['--hr-crit'], '#ff0000');
+  assert.equal(wrap.style.props['--hr-crit-2'], '#9e0000', 'the second stripe is a darker shade of the colour');
+  assert.equal(wrap.style.props['--hr-close'], undefined, 'levels without a colour keep the default');
+  w.update('Claude', [real(40)], { barColours: { ok: 'not a colour' } });
+  assert.equal(wrap.style.props['--hr-ok'], undefined, 'junk is ignored');
+  assert.equal(wrap.style.props['--hr-crit'], undefined, 'and a removed colour goes back to the default');
+  assert.equal(wrap.style.props['--hr-crit-2'], undefined);
+});
+
+test('the details panel closes by itself after a quiet spell, any use of the widget restarts the count, and resting the pointer on it keeps it open', () => {
+  const w = loadWidget();
+  w.AM.PANEL_IDLE_MS = 10000;
+  w.update('Claude', [real(10)]);
+  w.click();
+  assert.ok(w.panelText(), 'open');
+  w.runTimers(10000);
+  assert.equal(w.panelText(), null, 'closed by itself after the quiet spell');
+  // use restarts the count: the old timer is cancelled and a new one is armed
+  w.click();
+  const wrap = w.root.byClass('wrap')[0];
+  wrap.fire('pointermove', {});
+  const armed = w.timers.filter((t) => !t.cancelled && t.ms === 10000);
+  assert.equal(armed.length, 1, 'exactly one countdown is pending after use');
+  wrap.fire('keydown', {});
+  assert.equal(w.timers.filter((t) => !t.cancelled && t.ms === 10000).length, 1, 'still exactly one');
+  w.runTimers(10000);
+  assert.equal(w.panelText(), null, 'and it closes once it is left alone');
+  // the pointer resting on the panel counts as use: no countdown while it is there
+  w.click();
+  w.root.byClass('pbox')[0].fire('pointerenter', {});
+  assert.equal(w.timers.filter((t) => !t.cancelled && t.ms === 10000).length, 0, 'no countdown while the pointer is on the panel');
+  w.runTimers(10000);
+  assert.ok(w.panelText(), 'still open');
+  w.root.byClass('pbox')[0].fire('pointerleave', {});
+  assert.equal(w.timers.filter((t) => !t.cancelled && t.ms === 10000).length, 1, 'the countdown starts when the pointer leaves');
+  w.runTimers(10000);
+  assert.equal(w.panelText(), null, 'closes after the pointer has left');
+  // a data refresh does not restart the count
+  w.click();
+  const before = w.timers.filter((t) => !t.cancelled && t.ms === 10000).length;
+  w.update('Claude', [real(11)]); w.update('Claude', [real(12)]);
+  assert.equal(w.timers.filter((t) => !t.cancelled && t.ms === 10000).length, before, 'refreshes leave the countdown alone');
+  w.runTimers(10000);
+  assert.equal(w.panelText(), null, 'closed');
+  // switched off in Settings: no countdown at all
+  w.update('Claude', [real(10)], { panelAutoClose: false });
+  w.click();
+  assert.equal(w.timers.filter((t) => !t.cancelled && t.ms === 10000).length, 0, 'with the setting off nothing is armed');
+  assert.ok(w.panelText(), 'and the panel stays open');
+});
+
+test('the bar levels and notches follow the notification thresholds', () => {
+  const w = loadWidget();
+  // default thresholds: 60% is plenty left
+  w.update('Claude', [real(60)], { thresholds: [75, 90, 100] });
+  assert.equal(w.dotClass(), 'glyph lv-ok');
+  // custom thresholds 50 / 75: the same 60% is now "getting close", and 80% "nearly out"
+  w.update('Claude', [real(60)], { thresholds: [50, 75, 100] });
+  assert.equal(w.dotClass(), 'glyph lv-close');
+  w.update('Claude', [real(80)], { thresholds: [50, 75, 100] });
+  assert.equal(w.dotClass(), 'glyph lv-crit');
+  const wrap = w.root.byClass('wrap')[0];
+  assert.equal(wrap.style.props['--hr-n1'], '50%', 'the first notch moves with the threshold');
+  assert.equal(wrap.style.props['--hr-n2'], '75%', 'and the second');
+  w.update('Claude', [real(80)], { thresholds: [75, 90, 100] });
+  assert.equal(wrap.style.props['--hr-n1'], '75%');
+  assert.equal(wrap.style.props['--hr-n2'], '90%');
+});

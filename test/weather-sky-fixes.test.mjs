@@ -104,3 +104,7 @@ test('theme read: skipped when the signature is unchanged, and at most once a se
   assert.equal(g('a', 'a', 5300, 5000, 1000, true), 700, 'forced (system scheme flip) still honours the cap');
   assert.equal(g('b', 'a', 1, -Infinity, 1000, false), 0, 'the first read is never delayed');
 });
+
+test('pageReport is exported by the sky (the panel button asks the content script to copy it)', () => {
+  assert.equal(typeof WS.pageReport, 'function');
+});

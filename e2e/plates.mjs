@@ -18,7 +18,7 @@ const EXT = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) 
 const rest = process.argv.slice(2).filter((a) => !a.startsWith('--')).slice(1);
 const json = process.argv.includes('--json');
 const SHOTS = (process.argv.find((a) => a.startsWith('--shots=')) || '').slice(8) || null;
-const ALL = ['bg', 'focus', 'pseudo', 'gradient', 'ring', 'outline', 'radius', 'fborder', 'fring', 'fside', 'bg@far', 'focus@far', 'fborder@far', 'wide@far', 'wide@dark'];
+const ALL = ['bg', 'focus', 'pseudo', 'gradient', 'ring', 'outline', 'radius', 'fborder', 'fring', 'fside', 'bg@far', 'focus@far', 'fborder@far', 'wide@far', 'wide@dark', 'gutters@far', 'gutters@dark', 'gutters-pe@dark', 'fillers@dark', 'fillers@far', 'ring@dark', 'ring@far'];
 const VARIANTS = rest[0] ? rest[0].split(',') : ALL;
 const TEMPLATE = fs.readFileSync(new URL('./fixtures/plates.html', import.meta.url), 'utf8');
 const MSGS = Array.from({ length: 60 }, (_, i) => `<div class="msg">Message ${i}: lorem ipsum dolor sit amet, consectetur adipiscing elit.</div>`).join('');
@@ -90,10 +90,13 @@ try {
   const rectJs = () => { const b = (id) => { const x = document.getElementById(id).getBoundingClientRect(); return { l: x.left, t: x.top, r: x.right, b: x.bottom }; };
     return { comp: b('composer'), cw: b('cwrap'), inp: b('input'), menu: b('menu'), btn: b('modelBtn'), vh: innerHeight, vw: innerWidth, sky: !!document.querySelector('canvas[data-headroom]') }; };
 
-  const measure = async (buf, r, frame, wide) => {
+  const measure = async (buf, r, frame, wide, line) => {
     const { comp, cw, inp, menu, btn } = r;
     const out = {};
-    if (wide) { // the full-width strip: how much white is left in its left and right margins (percent of pixels)
+    if (line) { // a hairline along the top of the composer: the share of white pixels in a thin band at its left part, clear of the input
+      const [a] = await whiteShare(buf, [[40, 200, comp.t - 4, comp.t + 1]]);
+      out.left = a; out.right = a;
+    } else if (wide) { // the full-width strip: how much white is left in its left and right margins (percent of pixels)
       const [a, b] = await whiteShare(buf, [[30, 130, comp.t + 8, comp.t + 50], [r.vw - 130, r.vw - 30, comp.t + 8, comp.t + 50]]);
       out.left = a; out.right = b;
     } else if (frame) { // the 30 px frame zone beside the input, at its height and below it, against plain sky 45-70 px out
@@ -115,7 +118,8 @@ try {
   for (const v of VARIANTS) {
     const name = v.split('@')[0];
     const frame = ['fborder', 'fring', 'fside'].includes(name);
-    const wide = name === 'wide';
+    const wide = name === 'wide' || name.startsWith('gutters') || name === 'fillers';
+    const line = name === 'ring';
     current.html = pageHtml(v);
     await page.goto(`https://claude.ai/new?v=${name}`);
     await page.waitForTimeout(3000);
@@ -129,7 +133,7 @@ try {
       const r = await page.evaluate(rectJs);
       const shot = await page.screenshot();
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `plate-${v.replace('@', '-')}-${stage.replace('+', '-')}.png`), shot); }
-      const m = await measure(shot, r, frame, wide);
+      const m = await measure(shot, r, frame, wide, line);
       m.sky = r.sky;
       res[stage] = m;
     }
@@ -140,7 +144,8 @@ try {
       mo.observe(document.body, { attributes: true, subtree: true });
       setTimeout(() => { mo.disconnect(); done(n); }, 6500);
     }));
-    res.late = await measure(await page.screenshot(), await page.evaluate(rectJs), frame, wide);
+    res.late = await measure(await page.screenshot(), await page.evaluate(rectJs), frame, wide, line);
+    res.ringAttrs = await page.evaluate(() => { const e = document.querySelector('.ring'); return e ? e.getAttributeNames().filter((n) => n.startsWith('data-hr')) : null; });
     res.ok = ['rest', 'scroll+0.2s', 'scroll+2.2s'].every((s) => res[s].ok && res[s].sky) && res.late.ok && res.flips === 0;
     results[v] = res;
   }

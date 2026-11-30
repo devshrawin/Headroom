@@ -34,7 +34,7 @@ async function checkThresholds(entry, settings) {
     } else if (reached > prev) {
       notified[key] = reached;
       changed = true;
-      const reset = AM.resetText(m);
+      const reset = AM.resetText(m, Date.now(), settings.resetFormat);
       chrome.notifications.create(`headroom|${key}|${reached}|${Date.now()}`, {
         type: 'basic',
         iconUrl: ICON,

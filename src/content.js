@@ -195,7 +195,10 @@
     try { log = (await AM.storage.get('debug.log'))['debug.log'] || []; } catch {}
     let version = '';
     try { version = chrome.runtime.getManifest().version; } catch {}
-    const text = AM.buildDiagnostics({ version, provider: adapter && adapter.id, host, problem, meters: current(), log });
+    return copyText(AM.buildDiagnostics({ version, provider: adapter && adapter.id, host, problem, meters: current(), log }));
+  };
+
+  async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch {}
     try {
       const ta = document.createElement('textarea');
@@ -207,7 +210,7 @@
       ta.remove();
       return ok;
     } catch { return false; }
-  };
+  }
 
   function handle(d) {
     if (d.kind === 'pong') {
@@ -279,6 +282,17 @@
   };
 
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    // Settings > Help and debug > "Copy page report": the layout around the message box (tag and class names, colours, sizes, our own marks;
+    // never any text), for tracing a display problem on a page we cannot see. Only available while the background is loaded in this tab.
+    if (msg && msg.type === 'headroom:pageReport') {
+      if (!adapter || !AM.WeatherSky || !AM.WeatherSky.pageReport) { reply({ ok: false, error: 'off' }); return; }
+      try {
+        let version = '';
+        try { version = chrome.runtime.getManifest().version; } catch {}
+        reply({ ok: true, text: JSON.stringify({ version, host, report: AM.WeatherSky.pageReport() }), host });
+      } catch (e) { reply({ ok: false, error: 'failed' }); }
+      return;
+    }
     if (msg && msg.type === 'headroom:refresh' && adapter) {
       refreshAdapter().finally(() => reply({ ok: true }));
       return true;

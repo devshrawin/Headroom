@@ -12,7 +12,7 @@ export class FakeEl {
     this.children = [];
     this.parent = null;
     this.attrs = {};
-    this.style = { cssText: '' };
+    this.style = { cssText: '', props: {}, setProperty(k, v) { this.props[k] = v; }, removeProperty(k) { delete this.props[k]; }, getPropertyValue(k) { return this.props[k] || ''; } };
     this.listeners = {};
     this.className = '';
     this.title = '';
@@ -75,8 +75,9 @@ export function loadWidget({ settings = {} } = {}) {
     console, document, Date, URL, JSON,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
     innerWidth: 1280, innerHeight: 800,
-    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-    clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    // fake timers: nothing runs by itself; a test runs the pending ones with w.runTimers(ms) (cleared ones are skipped)
+    setTimeout: (fn, ms) => { timers.push({ fn, ms, cancelled: false }); return timers.length; },
+    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cancelled = true; }, setInterval: () => 1, clearInterval() {},
     chrome: { runtime: { getURL: (p) => 'chrome-extension://x/' + p, getManifest: () => ({ version: '1.0.0' }) } },
     navigator: {},
   };
@@ -88,6 +89,7 @@ export function loadWidget({ settings = {} } = {}) {
   const tick = () => new Promise((r) => setTimeout(r, 0));
   return {
     AM, document, store, timers, sandbox, tick,
+    runTimers(ms) { for (const t of timers.slice()) if (!t.cancelled && t.ms === ms) { t.cancelled = true; t.fn(); } }, // run the pending timers with this delay
     update(name, meters, over = {}, chat = null, problem = null) { AM.widget.update(name, meters, { ...base, ...over }, chat, problem); },
     get host() { return document.body.children.find((c) => c.attrs && 'data-headroom' in c.attrs) || null; },
     get root() { return this.host && this.host.shadow; },

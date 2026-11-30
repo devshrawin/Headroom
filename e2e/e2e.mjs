@@ -305,6 +305,16 @@ try {
       return res;
     });
   }
+  // (p) custom bar colours (Settings > Appearance): a colour chosen for the "plenty left" level paints the bar's fill, and removing it restores the default
+  if (args.barcolours) {
+    const fillColour = () => page.evaluate(() => { const h = document.querySelector('[data-headroom]:not(canvas):not(style)'); const f = h && h.shadowRoot && h.shadowRoot.querySelector('.fill'); return f ? getComputedStyle(f).backgroundColor : null; });
+    const setColours = async (v) => { await sw.evaluate(async (v) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, barColours: v } }); }, v); await page.waitForTimeout(1800); };
+    out.barColour = { before: await fillColour() };
+    await setColours({ ok: '#ff4fa3' });
+    out.barColour.pink = await fillColour();
+    await setColours({});
+    out.barColour.after = await fillColour();
+  }
   // (e) drag the bar from the top edge to the left edge: it must stay there and the choice must be saved
   if (args.drag) {
     await page.mouse.move(800, 2); await page.mouse.down();
@@ -332,6 +342,18 @@ try {
     out.optionsStale = await sw.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings; return { meterStyle: s.meterStyle, notify: s.notify }; });
     for (const pg of ['weather', 'meter', 'limits', 'alerts', 'sites', 'data', 'help']) { await op.goto(`chrome-extension://${id}/src/options/options.html#${pg}`); await op.waitForTimeout(250); }
     await op.close();
+  }
+  // (o) the details panel: no "Copy page report" button any more (it lives in Settings), and it closes by itself after 10 s of no use
+  if (args.report) {
+    const host = await page.evaluate(() => { const h = document.querySelector('[data-headroom]:not(canvas):not(style)'); const b = h && h.shadowRoot && h.shadowRoot.querySelector('.pill, .bar, [role=button]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + Math.max(1, r.height / 2) }; });
+    if (host) await page.mouse.click(host.x, host.y);
+    await page.mouse.move(5, 300); // pointer well away from the panel: only the idle timer can close it
+    await page.waitForTimeout(500);
+    const state = () => page.evaluate(() => { const h = document.querySelector('[data-headroom]:not(canvas):not(style)'); const r = h && h.shadowRoot; return { panel: !!(r && r.querySelector('.panel')), reportBtn: !!(r && r.querySelector('.report-btn')) }; });
+    const before = await state();
+    await page.waitForTimeout(11500);
+    const after = await state();
+    out.report = { open: before.panel, reportBtn: before.reportBtn, closedAfterIdle: !after.panel };
   }
 } catch (e) {
   out.errors.push('HARNESS: ' + (e.stack || e));

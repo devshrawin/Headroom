@@ -22,7 +22,7 @@ test('export holds settings only, with a version and a timestamp', () => {
   assert.deepEqual(file.settings.thresholds, [60, 95]);
   assert.equal('usage' in file.settings, false);
   assert.equal('debug.log' in file.settings, false);
-  assert.deepEqual(Object.keys(file.settings).sort(), ['chatStats', 'customSites', 'debug', 'frostedStrips', 'meterStyle', 'notify', 'quotas', 'thresholds', 'weather', 'weatherStrength', 'weatherStyle', 'weatherUnits', 'widget']);
+  assert.deepEqual(Object.keys(file.settings).sort(), ['barColours', 'chatStats', 'customSites', 'debug', 'frostedStrips', 'meterStyle', 'notify', 'panelAutoClose', 'quotas', 'resetFormat', 'thresholds', 'weather', 'weatherStrength', 'weatherStyle', 'weatherUnits', 'widget']);
 });
 
 test('export then import round-trips the settings', () => {
@@ -193,4 +193,25 @@ test('weatherStyle: the weather sky by default; only "fluid" selects the fluid; 
   const file = AM.buildExport(AM.mergeSettings({ weatherStyle: 'fluid' }), '1.5.0');
   assert.equal(AM.mergeSettings(AM.parseImport(JSON.stringify(file)).settings).weatherStyle, 'fluid');
   assert.equal(AM.parseImport(JSON.stringify({ app: 'headroom', settings: { weatherStyle: 'plasma' } })).settings.weatherStyle, undefined, 'an unknown style is dropped on import');
+});
+
+test('barColours: only #rrggbb is kept per level, junk is dropped, and it round-trips through export/import', () => {
+  assert.deepEqual(plain(AM.mergeSettings(null).barColours), {});
+  assert.deepEqual(plain(AM.cleanBarColours({ ok: '#FF4FA3', close: 'red', crit: '#12345', empty: '#7d1d3f', extra: '#000000' })), { ok: '#ff4fa3', empty: '#7d1d3f' });
+  assert.deepEqual(plain(AM.cleanBarColours('x')), {});
+  assert.deepEqual(plain(AM.cleanBarColours(['#ffffff'])), {});
+  assert.deepEqual(plain(AM.cleanBarColours({ ok: { evil: 1 }, close: 5, crit: null })), {});
+  const set = AM.mergeSettings({ barColours: { ok: '#39ff14', crit: '#ff7a00' } });
+  assert.deepEqual(plain(set.barColours), { ok: '#39ff14', crit: '#ff7a00' });
+  const file = AM.buildExport(set, '2.1.0');
+  assert.deepEqual(plain(AM.mergeSettings(AM.parseImport(JSON.stringify(file)).settings).barColours), { ok: '#39ff14', crit: '#ff7a00' });
+  assert.deepEqual(plain(AM.parseImport(JSON.stringify({ app: 'headroom', settings: { barColours: { ok: 'url(javascript:alert(1))' } } })).settings.barColours), {}, 'a hostile value is dropped on import');
+});
+
+test('panelAutoClose: on by default, only an explicit false turns it off, and it round-trips through export/import', () => {
+  assert.equal(AM.mergeSettings(null).panelAutoClose, true);
+  assert.equal(AM.mergeSettings({ panelAutoClose: 'no' }).panelAutoClose, true, 'junk keeps the default');
+  assert.equal(AM.mergeSettings({ panelAutoClose: false }).panelAutoClose, false);
+  const file = AM.buildExport(AM.mergeSettings({ panelAutoClose: false }), '2.0.1');
+  assert.equal(AM.mergeSettings(AM.parseImport(JSON.stringify(file)).settings).panelAutoClose, false);
 });

@@ -184,15 +184,34 @@
     return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
   };
 
-  AM.resetText = (m, now = Date.now()) => {
+  // "at 5:23 PM" (fmt 'clock', the default) or "in 3h 20m" (fmt 'left'): the Settings choice for how reset times read
+  AM.resetWhen = (ts, now = Date.now(), fmt = 'clock') => {
+    if (ts == null || !isFinite(ts)) return '';
+    return fmt === 'left' ? 'in ' + AM.formatDuration(ts - now) : 'at ' + AM.formatClock(ts, now);
+  };
+
+  AM.resetText = (m, now = Date.now(), fmt = 'clock') => {
     if (!m.resetAt) return '';
     if (m.resetAt - now <= 0) return m.source === 'estimate' ? 'frees up now' : 'reset due';
-    const d = AM.formatClock(m.resetAt, now);
-    return m.source === 'estimate' ? `next frees at ${d}` : `resets at ${d}`;
+    const d = AM.resetWhen(m.resetAt, now, fmt);
+    return m.source === 'estimate' ? `next frees ${d}` : `resets ${d}`;
   };
 
   // Usage level for the glyph, colour and bar pattern: ok under 75, close 75-89, crit 90-99, empty at 100 (or a banner hit), unk = no number.
-  AM.usageLevel = (m, pct) => (m && m.source === 'banner' ? 'empty' : pct == null ? 'unk' : pct >= 100 ? 'empty' : pct >= 90 ? 'crit' : pct >= 75 ? 'close' : 'ok');
+  // Where the bar changes level follows the notification thresholds (Settings > Notifications), so the colours and the alerts never disagree.
+  // The last two thresholds below 100 are where "getting close" and "nearly out" start (default 75 and 90); with one, "nearly out" starts
+  // halfway from it to 100; with none, the defaults. "Limit reached" is always 100.
+  AM.levelBounds = (thresholds) => {
+    const a = [...new Set((Array.isArray(thresholds) ? thresholds : []).filter((n) => typeof n === 'number' && isFinite(n) && n > 0 && n < 100))].sort((x, y) => x - y);
+    if (a.length >= 2) return { close: a[a.length - 2], crit: a[a.length - 1] };
+    if (a.length === 1) return { close: a[0], crit: Math.min(99, Math.round((a[0] + 100) / 2)) };
+    return { close: 75, crit: 90 };
+  };
+  // usage level for the glyph, colour and bar pattern: ok below the first bound, close, crit, empty at 100 (or a banner hit), unk = no number
+  AM.usageLevel = (m, pct, bounds) => {
+    const b = bounds || { close: 75, crit: 90 };
+    return m && m.source === 'banner' ? 'empty' : pct == null ? 'unk' : pct >= 100 ? 'empty' : pct >= b.crit ? 'crit' : pct >= b.close ? 'close' : 'ok';
+  };
 
   AM.level = (pct) => (pct == null ? 'none' : pct >= 90 ? 'high' : pct >= 75 ? 'mid' : 'low');
 
@@ -323,7 +342,7 @@
   AM.buildExport = (settings, version, now = new Date()) => {
     const s = AM.mergeSettings(settings);
     const keep = {};
-    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'frostedStrips', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
+    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'frostedStrips', 'barColours', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
     return { app: 'headroom', format: 1, version: version || '', exportedAt: now.toISOString(), settings: keep };
   };
 
@@ -341,10 +360,12 @@
     const s = j.settings;
     const num = (v) => typeof v === 'number' && isFinite(v);
     const out = {};
-    for (const k of ['widget', 'chatStats', 'notify', 'debug', 'weather', 'frostedStrips']) if (typeof s[k] === 'boolean') out[k] = s[k];
+    for (const k of ['widget', 'chatStats', 'notify', 'debug', 'weather', 'frostedStrips', 'panelAutoClose']) if (typeof s[k] === 'boolean') out[k] = s[k];
     if (['bar-top', 'bar-bottom', 'bar-left', 'bar-right'].includes(s.meterStyle)) out.meterStyle = s.meterStyle;
     if (s.weatherUnits === 'c' || s.weatherUnits === 'f') out.weatherUnits = s.weatherUnits;
     if (s.weatherStyle === 'sky' || s.weatherStyle === 'fluid') out.weatherStyle = s.weatherStyle;
+    if (s.resetFormat === 'clock' || s.resetFormat === 'left') out.resetFormat = s.resetFormat;
+    if (s.barColours && typeof s.barColours === 'object' && !Array.isArray(s.barColours)) out.barColours = AM.cleanBarColours(s.barColours);
     if (typeof s.weatherStrength === 'number' && isFinite(s.weatherStrength)) out.weatherStrength = Math.min(1, Math.max(0.2, s.weatherStrength));
     if (Array.isArray(s.thresholds)) {
       const t = s.thresholds.filter((n) => num(n) && n > 0 && n <= 100).slice(0, 10);
