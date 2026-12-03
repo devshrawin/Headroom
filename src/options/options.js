@@ -124,6 +124,19 @@ function bgPicker(bg) {
       </span>
     </label>`).join('')}</div>`;
 }
+// The weather sky is on but has no place: it would show nothing, so asking for the place comes first, at the top of the page.
+const needPlace = () => !!S && S.weather !== false && bgOf() === 'sky' && !S.weatherPlace;
+function placeCta() {
+  return `<section class="card place-cta" aria-labelledby="h-cta">
+    <header class="card-h">${ic('pin')}<div><h2 class="card-t" id="h-cta">One more step: choose where you are</h2><p class="card-d">The weather sky is on, but it needs a place to show anything. Nothing else is asked.</p></div></header>
+    <div class="set-row stack"><div class="set-c">
+      <div class="row"><button class="btn primary" type="button" data-act="locate">${ic('pin')}Use my location</button><button class="btn" type="button" data-act="focusCity">Type a city instead</button></div>
+      <div id="wmsg-top" class="muted" role="status"></div>
+    </div></div>
+  </section>`;
+}
+// after a render that now shows the banner (or the place card): put the cursor in the city box
+const focusCity = () => { const i = $('#city'); if (i) { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); } };
 async function weatherPage() {
   const got = await chrome.storage.local.get(['weather.data', 'weather.error']);
   const data = got['weather.data'] || null, err = got['weather.error'] || null;
@@ -144,6 +157,7 @@ async function weatherPage() {
     : `<div class="now">${tile}<div class="muted">${place ? 'No weather yet. It loads in a moment, or press refresh.' : 'Choose a place first.'}</div></div>`;
   return `<div class="wx" data-bg="${bg}">
   ${head(PAGES[0])}
+  ${needPlace() ? placeCta() : ''}
   <section class="card hero" aria-labelledby="h-bg">
     ${row('Show the background', 'A background behind the chat on the AI sites you use. It never blocks the page or your clicks.', sw('weather', 'On', S.weather), 'master')}
     <div class="hero-pick">
@@ -184,7 +198,7 @@ async function setPlace(p) {
   S.weatherPlace = { name: p.name, lat: p.lat, lon: p.lon };
   S.weather = true;
   await saveNow();
-  $('#wmsg') && ($('#wmsg').textContent = 'Place saved. Loading the weather…');
+  document.querySelectorAll('#wmsg, #wmsg-top').forEach((m) => { m.textContent = 'Place saved. Loading the weather…'; });
   try { await chrome.runtime.sendMessage({ type: 'headroom:weatherNow' }); } catch {}
   status('Place saved');
   render();
@@ -192,7 +206,7 @@ async function setPlace(p) {
 function useLocation() {
   // An extension page asks for the location with Chrome's normal location prompt, so no manifest permission is needed.
   // (Look #wmsg up again on each update: render() may replace it.)
-  const say = (t) => { const m = $('#wmsg'); if (m) m.textContent = t; };
+  const say = (t) => { document.querySelectorAll('#wmsg, #wmsg-top').forEach((m) => { m.textContent = t; }); };
   if (!navigator.geolocation) return say('This browser cannot give a location. Type a city instead.');
   say('Asking Chrome for your location… look for a prompt near the address bar.');
   try {
@@ -725,6 +739,7 @@ document.addEventListener('click', async (e) => {
   if (!act) return;
   switch (act.dataset.act) {
     case 'locate': return useLocation();
+    case 'focusCity': return focusCity();
     case 'search': return searchCity();
     case 'refresh': { status('Refreshing…'); try { await chrome.runtime.sendMessage({ type: 'headroom:weatherNow' }); } catch {} return render(); }
     case 'pageReport': return pageReport();
@@ -806,6 +821,7 @@ document.addEventListener('change', (e) => {
   // [redesign] switching the background shows or hides the sky-only cards in place (no re-render, focus stays put)
   if (k === BG_KEY) { const wx = t.closest('.wx'); if (wx) wx.dataset.bg = bgOf(); }
   save();
+  if ((k === BG_KEY || k === 'weather') && page === 'weather' && needPlace()) render().then(focusCity); else if ((k === BG_KEY || k === 'weather') && page === 'weather') render();
 });
 document.addEventListener('input', (e) => {
   const t = e.target;

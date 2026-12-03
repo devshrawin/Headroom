@@ -410,3 +410,16 @@ test('the bar levels and notches follow the notification thresholds', () => {
   assert.equal(wrap.style.props['--hr-n1'], '75%');
   assert.equal(wrap.style.props['--hr-n2'], '90%');
 });
+
+test('with the weather sky on and no place, the panel offers "Choose your place" (and opens Settings); not for fluid, not once a place is set', () => {
+  const sent = [];
+  const mk = (settings) => { const w = loadWidget(); w.AM.setSetting = () => {}; w.sandbox.chrome.runtime.sendMessage = (m) => sent.push(m && m.type); w.update('Claude', [real(10)], settings); w.click(); return w; };
+  const w = mk({ weather: true, weatherPlace: null });
+  assert.match(w.panelText(), /Choose your place/);
+  assert.equal(w.root.byClass('weather-btn').length, 0, 'the on/off button still waits for a place');
+  w.root.byClass('place-btn')[0].fire('click');
+  assert.ok(sent.includes('headroom:openSettings'), 'it opens Settings');
+  assert.doesNotMatch(mk({ weather: true, weatherStyle: 'fluid', weatherPlace: null }).panelText(), /Choose your place/, 'fluid needs no place');
+  assert.doesNotMatch(mk({ weather: false, weatherPlace: null }).panelText(), /Choose your place/, 'weather off: nothing to ask');
+  assert.doesNotMatch(mk({ weather: true, weatherPlace: { name: 'Home', lat: 1, lon: 2 } }).panelText(), /Choose your place/, 'a place is set');
+});

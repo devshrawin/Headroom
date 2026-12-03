@@ -186,3 +186,28 @@ h2 { margin: 0 0 6px; font-size: clamp(24px, 1vw + 18px, 36px); line-height: 1.1
 .foot { padding-block: 24px 40px; }
 .hint { color: var(--muted); font-size: 14px; margin: 0; max-width: 70ch; }
 @media (forced-colors: active) { .num, .n.ok, .done-mark { border: 1px solid CanvasText; } }
+
+/* ---- step 4: choose a background, say where you are ---- */
+.choose { display: grid; gap: 10px; margin: 12px 0; }
+.opt { appearance: none; text-align: left; display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
+.opt b { font-size: 17px; }
+.opt span { color: var(--muted); font-size: 15px; }
+.opt:hover { border-color: var(--accent-text); }
+.opt[aria-pressed="true"] { border-color: var(--accent-text); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent-text); }
+.opt:focus-visible, .place input:focus-visible, .results button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.place { margin: 14px 0; padding: 16px; border-radius: 16px; border: 1.5px solid var(--accent-text); background: var(--card); }
+.place .place-h { margin: 0; color: var(--fg); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.place .place-d { margin: 4px 0 10px; font-size: 15px; }
+.place-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; color: var(--muted); font-size: 15px; }
+.place input { flex: 1 1 220px; min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; }
+.place .button { cursor: pointer; font: inherit; font-weight: 650; }
+.results { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.results button { width: 100%; text-align: left; min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; cursor: pointer; }
+.results button:hover { border-color: var(--accent-text); }
+.place .place-msg { margin: 6px 0 0; min-height: 1.4em; font-size: 15px; }
+.pill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 99px; font-size: 14px; font-weight: 650; }
+.pill.ok { background: #dff3e8; color: #0d5a35; }
+.pill.warn { background: #fff1d6; color: #7a4a00; }
+@media (prefers-color-scheme: dark) { .pill.warn { background: #3a2c0c; color: #ffd27a; } .pill.ok { background: #12301f; color: #7fe3ae; } }
+.done-warn { padding: 10px 14px; border-radius: 12px; background: #fff1d6; color: #7a4a00 !important; font-size: 16px !important; }
+@media (prefers-color-scheme: dark) { .done-warn { background: #3a2c0c; color: #ffd27a !important; } }

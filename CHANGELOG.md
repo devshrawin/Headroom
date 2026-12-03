@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Headroom (called AI Meter before 1.0.0). Versions follow `manifest.json`.
+All notable changes to Headroom. Versions follow `manifest.json`.
 
 ## 2.1.1 — 2026-12-03
 
@@ -10,6 +10,9 @@ All notable changes to Headroom (called AI Meter before 1.0.0). Versions follow 
 ### Fixed
 - **Rainbow now really runs:** seamless bands of colour flow along the bar at any length (and up a vertical bar). An earlier build forced the gradient in a way that stopped it from moving.
 - **Heartbeat works on any colour:** a bright colour dips to a darker shade of itself, a dark colour flashes a lighter shade (brightening a bright colour only washed it out). It uses your custom colours and the page-dependent defaults, in the bar, the panel and the previews. Pulse now fades in and out instead of changing brightness.
+
+### Fixed
+- **The weather sky now asks where you are, up front.** Without a place it shows nothing, and the place used to be easy to miss. The first-run guide's step 4 is now a real choice (Weather sky, Fluid or no background) and, for the sky, asks for your location or a city right there. In Settings, a banner at the top of Appearance asks first while the sky has no place, and picking the sky puts the cursor in the city box. The on-page details panel shows a **Choose your place** button in the same case.
 
 ### Changed
 - **Bar colours moved from Appearance to Meter**, next to the new Bar effect card: everything about how the bar looks is on the Meter page now.

@@ -482,3 +482,7 @@ pre.log { margin: 0; padding: 12px; max-height: 320px; overflow: auto; backgroun
 .fxdemo .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 72%; border-radius: 4px; background: var(--hr-ok); }
 .fxdemo .f-ok { background: var(--hr-ok); }
 .fx-note { margin: 12px 0 0; }
+
+/* the weather sky has no place yet: a banner at the top of Appearance */
+.place-cta { border-color: var(--warn-line, #e5b94d); background: var(--warn-soft, #fff7e3); margin-bottom: var(--gap); }
+.place-cta .card-t { color: var(--text); }

@@ -55,6 +55,8 @@ try {
 
   const setStore = (obj) => sw.evaluate((o) => chrome.storage.local.set(o), obj);
   const clearStore = () => sw.evaluate(() => chrome.storage.local.clear());
+  // a location for the "Use my location" buttons: Chrome's geolocation is allowed for the extension pages and set to a fixed place
+  const ctxGeo = async () => { await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (ok) => ok({ coords: { latitude: 51.51, longitude: -0.13 } }); }); }; // this page only: Chrome's own location prompt is not available to a test
   const getStore = (keys) => sw.evaluate((k) => chrome.storage.local.get(k), keys ?? null);
   const settings = async () => (await getStore('settings')).settings || {};
   const waitFor = async (fn, ms = 3000) => { const t0 = Date.now(); for (;;) { let v; try { v = await fn(); } catch { v = false; } if (v) return v; if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 80)); } };
@@ -331,6 +333,47 @@ try {
       await page.keyboard.press('Escape');
       ok(await waitFor(async () => (await page.locator('.sn-h').count()) === 0), 'Escape should stop the game');
       eq(await page.locator('#snake-btn').innerText(), 'Play snake', 'the button is back');
+    });
+    await check('location is asked for: Welcome step 4 and a banner at the top of Appearance', async () => {
+      // no place yet, the sky on (the defaults)
+      await clearStore(); await setStore({ settings: {} });
+      await open('welcome/welcome.html', 1280, 'light');
+      eq(await page.locator('[data-bg="sky"]').getAttribute('aria-pressed'), 'true', 'the sky is the default choice');
+      ok(await page.locator('#place').isVisible(), 'the place form shows while the sky is chosen');
+      ok(/No place yet/.test(await page.locator('#place-cur').innerText()), 'it says there is no place yet');
+      ok(await page.locator('#done-warn').isVisible(), 'the last step warns that the sky has no place');
+      await page.locator('[data-bg="fluid"]').click();
+      ok(await waitFor(async () => (await settings()).weatherStyle === 'fluid'), 'choosing Fluid saves');
+      ok(!(await page.locator('#place').isVisible()), 'Fluid needs no place: the form hides');
+      await page.locator('[data-bg="off"]').click();
+      ok(await waitFor(async () => (await settings()).weather === false), 'choosing no background saves');
+      await page.locator('[data-bg="sky"]').click();
+      ok(await waitFor(async () => (await settings()).weather === true && (await settings()).weatherStyle === 'sky'), 'choosing the sky saves');
+      // a location from Chrome becomes the place
+      await ctxGeo();
+      await page.locator('[data-act="locate"]').click();
+      ok(await waitFor(async () => { const p = (await settings()).weatherPlace; return p && p.lat === 51.51 && p.lon === -0.13; }), 'Use my location should save the place');
+      ok(/Your location/.test(await page.locator('#place-cur').innerText()), 'the form shows the saved place');
+      ok(!(await page.locator('#done-warn').isVisible()), 'the warning goes once there is a place');
+      // Settings: the banner is there without a place, first on the page, and gone with one
+      await clearStore(); await setStore({ settings: {} });
+      await optionsAt('weather');
+      ok(await page.locator('.place-cta').isVisible(), 'Appearance should ask for the place at the top');
+      ok(/choose where you are/i.test(await page.locator('.place-cta').innerText()), 'the banner says what to do');
+      const firstCard = await page.locator('#main .card').first().getAttribute('class');
+      ok(/place-cta/.test(firstCard), 'the banner is the first card on the page');
+      await page.locator('[data-act="focusCity"]').click();
+      ok(await waitFor(async () => (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'city'), 'the cursor goes to the city box');
+      await ctxGeo();
+      await page.locator('.place-cta [data-act="locate"]').click();
+      ok(await waitFor(async () => !!(await settings()).weatherPlace), 'locating from the banner saves the place');
+      ok(await waitFor(async () => (await page.locator('.place-cta').count()) === 0), 'the banner goes once there is a place');
+      // choosing the sky with no place shows the banner again
+      await reset({ weatherPlace: null, weatherStyle: 'fluid' });
+      await optionsAt('weather');
+      eq(await page.locator('.place-cta').count(), 0, 'no banner with Fluid');
+      await page.locator('label.bgopt:has(input[value="sky"])').click();
+      ok(await waitFor(async () => (await page.locator('.place-cta').count()) === 1), 'picking the sky without a place shows the banner');
     });
     await check('reset time format persists', async () => {
       await reset();

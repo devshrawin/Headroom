@@ -528,6 +528,14 @@
       wb.addEventListener('click', () => AM.setSetting('weather', !on));
       foot.append(wb);
     }
+    else if (AM.setSetting && lastSettings.weather !== false && lastSettings.weatherStyle !== 'fluid' && !lastSettings.weatherForce) {
+      // the weather sky is on but has no place, so it shows nothing: say so, and take the person to Settings
+      const pb = el('button', 'btn place-btn', 'Choose your place');
+      pb.type = 'button';
+      pb.title = 'The weather background needs to know where you are. Opens Settings.';
+      pb.addEventListener('click', () => { try { chrome.runtime.sendMessage({ type: 'headroom:openSettings' }); } catch {} });
+      foot.append(pb);
+    }
     panel.append(foot);
     panelBox.append(panel);
     if (!idleT && !hovering) armIdle(); // (a data refresh re-renders the panel: it must not restart the countdown)
