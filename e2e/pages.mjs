@@ -20,7 +20,7 @@ const onlyF = process.argv.includes('--functional-only');
 const onlyM = process.argv.includes('--matrix-only');
 const WIDTHS = quick ? [360, 1280, 2560] : [360, 768, 1280, 1440, 1920, 2560];
 const SCHEMES = ['light', 'dark'];
-const PAGES = ['weather', 'meter', 'limits', 'alerts', 'sites', 'data', 'help'];
+const PAGES = ['weather', 'meter', 'stats', 'limits', 'alerts', 'sites', 'data', 'help'];
 const AXE = path.join(here, 'node_modules', 'axe-core', 'axe.min.js');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 
@@ -86,6 +86,8 @@ try {
       settings: { weatherPlace: PLACE, customSites: [{ host: 'chat.example.com', limit: 20, windowHours: 5 }] },
       'debug.log': [{ t: Date.now(), provider: 'claude', kind: 'usage', method: 'GET', status: 200, url: 'https://claude.ai/api/x', body: '{"a":1}' }],
       'weather.error': { error: 'offline', t: Date.now() },
+      // a populated usage history, so the Stats page is scanned with its charts, heatmap and tables (not only its empty state)
+      'stats.v1': (() => { const pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now(), days = {}; for (let i = 0; i < 60; i++) { const d = new Date(now - i * 86400e3); if (i % 5 === 4) continue; days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 4, h: Object.assign(new Array(24).fill(0), { 9: 2, 15: 2 }), m: { opus: 3, sonnet: 1 } }, 'site:chat.example.com': { n: 1, h: Object.assign(new Array(24).fill(0), { 22: 1 }), m: { default: 1 } } }; } return { v: 1, since: now - 60 * 86400e3, seeded: true, days, hits: [{ t: now - 7200e3, p: 'claude', l: 'Weekly', v: 90 }, { t: now - 90000e3, p: 'claude', l: 'Weekly', v: 75 }] }; })(),
     });
     const targets = [...PAGES.map((p) => ({ name: p, rel: 'options/options.html#' + p })), { name: 'weather(fluid)', rel: 'options/options.html#weather', fluid: true }, { name: 'welcome', rel: 'welcome/welcome.html' }];
     const warnSeen = new Map();
@@ -252,6 +254,58 @@ try {
       await page.fill('#nav-q', '');
       await page.waitForSelector('#main .page-h');
       ok(!/Results for/.test(await page.locator('#main h1').innerText()), 'clearing the search should show the page again');
+    });
+    await check('stats page: empty state, then charts from seeded history, range switch, CSV, clear', async () => {
+      await reset();
+      await optionsAt('stats');
+      ok(/Nothing counted yet/.test(await page.locator('#main').innerText()), 'empty state should say nothing is counted yet');
+      const days = {}, pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now();
+      for (let i = 0; i < 40; i++) { const d = new Date(now - i * 86400e3); days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 3, h: Object.assign(new Array(24).fill(0), { 10: 2, 15: 1 }), m: { opus: 2, sonnet: 1 } }, chatgpt: { n: 1, h: Object.assign(new Array(24).fill(0), { 21: 1 }), m: { 'gpt-5': 1 } } }; }
+      await setStore({ 'stats.v1': { v: 1, since: now - 40 * 86400e3, seeded: true, days, hits: [{ t: now - 3600e3, p: 'claude', l: 'Weekly', v: 90 }] } });
+      await optionsAt('stats');
+      const txt = await page.locator('#main').innerText();
+      ok(/Messages over time/.test(txt) && /When you use AI/.test(txt) && /Which AI/.test(txt) && /Which model/.test(txt) && /Limit pressure/.test(txt), 'stats cards missing: ' + txt.slice(0, 200));
+      eq(await page.locator('svg.chart rect').count() > 20, true, 'the chart should draw bars');
+      ok(/Reached 90%/.test(txt), 'limit pressure should list the 90% crossing');
+      await page.locator('button[data-act="statsRange"][data-v="7"]').click();
+      ok(await waitFor(async () => (await page.locator('button[data-act="statsRange"][data-v="7"]').getAttribute('aria-pressed')) === 'true'), '7 days not selected');
+      ok(/\b28\b/.test(await page.locator('.stiles').innerText()), '7 days x 4 messages = 28 should show in the tiles');
+      await page.locator('button[data-act="statsRange"][data-v="365"]').click();
+      ok(await waitFor(async () => (await page.locator('svg.chart rect').count()) > 5), 'the year view should still draw');
+      await page.locator('button[data-act="statsClear"]').click();
+      ok(await waitFor(async () => { const s = (await getStore('stats.v1'))['stats.v1']; return !!s && Object.keys(s.days || {}).length === 0 && (s.hits || []).length === 0; }), 'clear should empty the stats');
+      ok(await waitFor(async () => /Nothing counted yet/.test(await page.locator('#main').innerText())), 'cleared page should show the empty state');
+    });
+    await check('snake on the heatmap: play, moves, pauses, stops with Escape, live refresh does not end it', async () => {
+      await reset();
+      const days = {}, pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now();
+      for (let i = 0; i < 20; i++) { const d = new Date(now - i * 86400e3); days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 3, h: Object.assign(new Array(24).fill(0), { 9: 2, 15: 1 }), m: { opus: 3 } } }; }
+      await setStore({ 'stats.v1': { v: 1, since: now - 20 * 86400e3, seeded: true, days, hits: [], live: {}, imp: { claude: { t: now, n: 1 } } } });
+      await optionsAt('stats');
+      eq(await page.locator('[data-act="claudeImport"]').count(), 0, 'the import card is gone once Claude history was imported');
+      await page.locator('#snake-btn').click();
+      ok(await waitFor(async () => (await page.locator('.sn-h').count()) === 1), 'the snake head should appear');
+      const a = await page.locator('.sn-h').boundingBox(); await page.waitForTimeout(700); const b = await page.locator('.sn-h').boundingBox();
+      ok(a.x !== b.x || a.y !== b.y, 'the snake should move by itself');
+      const y0 = await page.evaluate(() => scrollY); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150);
+      eq(await page.evaluate(() => scrollY), y0, 'arrow keys must not scroll the page while playing');
+      await page.keyboard.press('Space'); ok(/Paused/.test(await page.locator('#snake-live').innerText()), 'Space should pause');
+      await setStore({ 'stats.v1': { v: 1, since: now - 20 * 86400e3, seeded: true, days, hits: [], live: {}, imp: { claude: { t: now, n: 1 } } } }); await page.waitForTimeout(2200);
+      eq(await page.locator('.sn-h').count(), 1, 'a stats refresh must not end a game in progress');
+      await page.keyboard.press('Space'); // resume
+      // death: force a collision, see the animation, the game-over screen, and Enter to start again
+      await page.evaluate(() => { const s = snakeGame.state(); s.snake = [{ r: 3, c: 5 }, { r: 3, c: 4 }, { r: 4, c: 4 }, { r: 4, c: 5 }, { r: 4, c: 6 }, { r: 3, c: 6 }]; s.dir = 'down'; s.lastDir = 'right'; s.fx.ghost = 0; });
+      ok(await waitFor(async () => (await page.locator('.heat.sn-shake').count()) === 1 || (await page.locator('.sn-over').count()) === 1), 'dying should shake the board or show the game-over screen');
+      ok(await waitFor(async () => (await page.locator('.sn-over').count()) === 1), 'the game-over screen should appear after the animation');
+      ok(/Game over/.test(await page.locator('.sn-over').innerText()), 'it should say game over');
+      await page.keyboard.press('Enter');
+      ok(await waitFor(async () => (await page.locator('.sn-over').count()) === 0 && (await page.locator('.sn-h').count()) === 1), 'Enter should start a new game');
+      // a gift, picked up by the head
+      await page.evaluate(() => { const s = snakeGame.state(), h = s.snake[0]; s.gift = { r: h.r, c: (h.c + 1) % s.cols, kind: 'diamond', ttl: 20 }; s.dir = 'right'; s.lastDir = 'right'; });
+      ok(await waitFor(async () => /\u00D72/.test(await page.locator('#snake-fx').innerText())), 'picking up a diamond should show the x2 effect');
+      await page.keyboard.press('Escape');
+      ok(await waitFor(async () => (await page.locator('.sn-h').count()) === 0), 'Escape should stop the game');
+      eq(await page.locator('#snake-btn').innerText(), 'Play snake', 'the button is back');
     });
     await check('reset time format persists', async () => {
       await reset();

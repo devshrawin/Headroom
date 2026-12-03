@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "111",
   "name": "Headroom",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "See your AI usage limit as a thin bar on the chat sites you use, with the live weather as a sky behind the chat.",
   "permissions": [
     "storage",
@@ -104,6 +104,7 @@
       "js": [
         "src/core/quotas.js",
         "src/core/common.js",
+        "src/core/stats.js",
         "src/core/page-tone.js",
         "src/core/parsers.js",
         "src/core/store.js",

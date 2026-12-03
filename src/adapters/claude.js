@@ -28,6 +28,7 @@
       });
       ctx.onRequest((d) => {
         if (d.method === 'POST' && /\/completion(\?|$)/.test(d.url)) {
+          if (AM.stats) { const j = AM.safeJSON(d.body); AM.stats.record('claude', j && typeof j.model === 'string' ? j.model : ''); } // one more message, for Settings > Stats
           clearTimeout(this.t1);
           clearTimeout(this.t2);
           this.t1 = setTimeout(() => { this.refreshChat(); this.refresh(); }, 5000);
@@ -70,6 +71,39 @@
       } catch (e) {
         this.ctx.log('chat fetch failed:', e.message);
       }
+    },
+
+    // One-off, asked for from Settings > Stats for nerds: the send times of your messages in your most recent chats, read through this
+    // logged-in tab like the usage and chat fetches above. Only a time and the model are kept (by the caller); no text leaves this function.
+    async history(max = 100) {
+      const org = await this.orgId();
+      const progress = (done, total) => { try { chrome.storage.local.set({ 'claude.import': { done, total, t: Date.now() } }); } catch {} };
+      const list = []; const seen = new Set();
+      for (let offset = 0; list.length < max && offset < 400; offset += 100) {
+        const page = await this.ctx.getJSON(`/api/organizations/${org}/chat_conversations?limit=100&offset=${offset}`);
+        const arr = Array.isArray(page) ? page : Array.isArray(page && page.data) ? page.data : [];
+        let fresh = 0;
+        for (const c of arr) if (c && c.uuid && !seen.has(c.uuid)) { seen.add(c.uuid); list.push(c); fresh++; }
+        if (arr.length < 100 || !fresh) break;
+      }
+      list.sort((a, b) => (Date.parse(b.updated_at || '') || 0) - (Date.parse(a.updated_at || '') || 0));
+      const chats = list.slice(0, max), events = [];
+      const started = Date.now();
+      progress(0, chats.length);
+      for (let i = 0; i < chats.length; i++) {
+        if (Date.now() - started > 4 * 60e3) break;
+        try {
+          const conv = await this.ctx.getJSON(`/api/organizations/${org}/chat_conversations/${chats[i].uuid}?tree=True&rendering_mode=messages`);
+          for (const m of (conv && conv.chat_messages) || []) {
+            const mine = m && (m.sender === 'human' || m.role === 'user');
+            const t = Date.parse((m && m.created_at) || '');
+            if (mine && isFinite(t)) events.push({ t, m: conv.model || chats[i].model || '' });
+          }
+        } catch (e) { this.ctx.log('history: a chat could not be read:', e.message); }
+        progress(i + 1, chats.length);
+        await new Promise((r) => setTimeout(r, 120)); // gently
+      }
+      return { events, chats: chats.length };
     },
 
     async orgId() {

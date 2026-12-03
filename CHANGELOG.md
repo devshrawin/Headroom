@@ -2,6 +2,20 @@
 
 All notable changes to Headroom (called AI Meter before 1.0.0). Versions follow `manifest.json`.
 
+## 2.1.0 — 2026-12-02
+
+### Added
+- **Stats for nerds** (Settings → Stats for nerds): how you use your AI sites. Messages over time (a bar per day, or per week for a year, coloured by site, with a table view), a weekday-by-hour heatmap of when you use AI, a share per site, the models you used on each site, how often each limit reached one of your notification levels, and tiles for the totals, active days, busiest hour, streak and most used site. 7 days, 30 days, 90 days or a year. Export everything as CSV, or clear it.
+- It is a small local history (`stats.v1`): per day, per site, the number of messages, the hour and the model, plus when a limit crossed a threshold. Never any text, never sent anywhere, 400 days at most. The first time, it starts from the last 8 days Headroom had already counted. Only messages sent from this browser are counted.
+
+- **Import your Claude history** (Settings → Stats for nerds, one time, on request): Claude keeps no message counter of its own, so its stats would start empty. The button reads *when* you sent messages in your 100 most recent chats (and the model) through an open claude.ai tab and adds them. Only the time and the model are kept, never any text. Messages sent after Headroom started counting live are not counted twice.
+- **Which model, by name** in Stats for nerds: names like claude-sonnet-4-5-20250929 read as "Sonnet 4.5", the same model under different dated names counts as one, and Claude gets a Sonnet / Opus / Haiku share summary.
+- **Snake** on the "When you use AI" heatmap (Play snake): steer with the arrow keys, W A S D or a swipe, Space pauses, Escape stops. The snake eats your busy hours (a cell is worth its message count), the edges wrap round, and it speeds up as it grows. Gifts turn up now and then: a star (+25), a diamond (double points for 12 moves), a snowflake (slow motion), a ghost (pass through yourself for 10 moves) and scissors (half the length). Dying shakes the board, flashes the snake red and lets it fall away; clearing every cell sends a gold wave across the grid. Your best score is remembered in this browser.
+
+### Fixed
+- **A page colour around the background** on pages that scale their whole layout (ChatGPT's desktop layout does): the background canvas is now kept over the whole window even when the page scales its root.
+- **Copy page report** tries every open AI tab (the active one first), not just one, shows the report in a box when Chrome refuses to copy it, and says what to do when no tab answers (reload the tab). The report also records the top of the page and where the background canvas sits.
+
 ## 2.0.1 — 2026-11-30
 
 ### Fixed

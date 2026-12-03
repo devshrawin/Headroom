@@ -9,6 +9,7 @@ export function loadAdapter(adapterFile, { fetch, cookie = '', pathname = '/', h
   const reports = [];
   const problems = [];
   const logs = [];
+  const requests = []; // handlers the adapter registers with ctx.onRequest, so a test can feed it a request
   let adapter;
   const sandbox = {
     console, atob, btoa, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
@@ -27,7 +28,7 @@ export function loadAdapter(adapterFile, { fetch, cookie = '', pathname = '/', h
   AM.watchDomChat = () => {};
   vm.runInContext(read(adapterFile), ctx, { filename: adapterFile });
   const c = {
-    onRequest() {}, onResponse() {}, visible: () => true, debug: () => true,
+    onRequest(fn) { requests.push(fn); }, onResponse() {}, visible: () => true, debug: () => true,
     log: (...a) => logs.push(a.join(' ')),
     report: (group, meters) => reports.push({ group, meters: JSON.parse(JSON.stringify(meters || [])) }),
     problem: (kind, text) => problems.push({ kind, text }),
@@ -41,7 +42,7 @@ export function loadAdapter(adapterFile, { fetch, cookie = '', pathname = '/', h
     },
   };
   adapter.init(c);
-  return { adapter, AM, reports, problems, logs };
+  return { adapter, AM, reports, problems, logs, requests };
 }
 
 export const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body), headers: { get: () => null } });

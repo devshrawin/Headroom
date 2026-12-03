@@ -23,6 +23,7 @@
   AM.CONTENT_BUNDLE = [
     'src/core/quotas.js',
     'src/core/common.js',
+    'src/core/stats.js',
     'src/core/page-tone.js',
     'src/core/parsers.js',
     'src/core/store.js',
