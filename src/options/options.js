@@ -445,7 +445,7 @@ const FX_LIST = [['none', 'Off', 'A plain bar'], ['rainbow', 'Rainbow', 'A smoot
 const fxName = (id) => (FX_LIST.find((x) => x[0] === id) || FX_LIST[0])[1];
 function fxCard() {
   const cur = AM.cleanBarColours(S.barColours);
-  const vars = AM.BAR_LEVELS.map((k) => '--hr-' + k + ':' + (cur[k] || COLOUR_DEFAULTS[k])).join(';');
+  const vars = AM.BAR_LEVELS.map((k) => '--hr-' + k + ':' + (cur[k] || COLOUR_DEFAULTS[k]) + ';--hr-bf-' + k + ':' + AM.beatFilter(cur[k] || COLOUR_DEFAULTS[k])).join(';');
   const tiles = FX_LIST.map(([id, label, desc]) => `<label class="fx-tile"><input type="radio" name="barEffect" data-k="barEffect" value="${id}" ${S.barEffect === id ? 'checked' : ''}><span class="fx-in"><span class="fxdemo" ${id === 'none' ? '' : `data-fx="${id}"`} style="${vars}" aria-hidden="true"><i class="fill f-ok"></i></span><b>${esc(label)}</b><em>${esc(desc)}</em></span></label>`).join('');
   return card('Bar effect', `<div class="sbody"><div class="fx-grid" role="radiogroup" aria-label="Bar effect">${tiles}</div>
     <p class="muted fx-note">Rainbow and Nuclear paint the bar in their own colours; the others use your colours above. Every effect gets faster as you get closer to a limit, and stays still if your system asks for reduced motion. The shapes (dot, half dot, triangle, square) still show the level.</p></div>`, { icon: 'gauge', sub: 'An animation for the filled part of the bar, on every site.' });

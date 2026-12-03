@@ -317,10 +317,11 @@ try {
   }
   // (q) bar effects (Settings > Meter): the wrapper names the effect, the fill animates, the animation speeds up with the level, and "none" removes it all
   if (args.barcolours) {
-    const probe = () => page.evaluate(() => { const h = document.querySelector('[data-headroom]:not(canvas):not(style)'); const w = h && h.shadowRoot && h.shadowRoot.querySelector('.wrap'); const f = w && w.querySelector('.pill .fill'); if (!f) return null; const cs = getComputedStyle(f); return { fx: w.getAttribute('data-fx'), k: w.style.getPropertyValue('--hr-k'), anim: cs.animationName, dur: cs.animationDuration }; });
+    const probe = () => page.evaluate(() => { const h = document.querySelector('[data-headroom]:not(canvas):not(style)'); const w = h && h.shadowRoot && h.shadowRoot.querySelector('.wrap'); const f = w && w.querySelector('.pill .fill'); if (!f) return null; const cs = getComputedStyle(f); return { fx: w.getAttribute('data-fx'), k: w.style.getPropertyValue('--hr-k'), anim: cs.animationName, dur: cs.animationDuration, bgx: cs.backgroundPositionX, bf: w.style.getPropertyValue('--hr-bf-ok') }; });
     const setFx = async (v) => { await sw.evaluate(async (v) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, barEffect: v } }); }, v); await page.waitForTimeout(700); };
     out.barFx = { off: await probe() };
-    await setFx('rainbow'); out.barFx.rainbow = await probe();
+    await setFx('rainbow'); out.barFx.rainbow = await probe(); await page.waitForTimeout(500); out.barFx.rainbow2 = await probe(); // the colours must actually run, not just have an animation name
+    await setFx('heartbeat'); out.barFx.heartbeat = await probe();
     await setFx('pulse'); out.barFx.pulse = await probe();
     await setFx('nuclear'); out.barFx.nuclear = await probe();
     await setFx('none'); out.barFx.none = await probe();

@@ -114,6 +114,8 @@ for (const s of scenarios) {
     const fx = d.barFx || {};
     if (!fx.off || fx.off.fx !== null || fx.off.anim !== 'none') fail(`${s.name}: with no effect the bar should not animate: ${JSON.stringify(fx.off)}`);
     if (!fx.rainbow || fx.rainbow.fx !== 'rainbow' || !/hr-rainbow/.test(fx.rainbow.anim)) fail(`${s.name}: the rainbow effect should animate the fill: ${JSON.stringify(fx.rainbow)}`);
+    if (!fx.rainbow2 || fx.rainbow2.bgx === fx.rainbow.bgx) fail(`${s.name}: the rainbow colours should keep moving: ${fx.rainbow && fx.rainbow.bgx} then ${fx.rainbow2 && fx.rainbow2.bgx}`);
+    if (!fx.heartbeat || !/hr-beat/.test(fx.heartbeat.anim) || !/^brightness\(/.test(fx.heartbeat.bf || '')) fail(`${s.name}: the heartbeat should animate and carry a beat for the level colour: ${JSON.stringify(fx.heartbeat)}`);
     if (!fx.pulse || !/hr-pulse/.test(fx.pulse.anim)) fail(`${s.name}: the pulse effect should animate the fill: ${JSON.stringify(fx.pulse)}`);
     if (!fx.nuclear || !/hr-nuke/.test(fx.nuclear.anim)) fail(`${s.name}: the nuclear effect should animate the fill: ${JSON.stringify(fx.nuclear)}`);
     if (!fx.none || fx.none.fx !== null || fx.none.anim !== 'none') fail(`${s.name}: turning the effect off should stop it: ${JSON.stringify(fx.none)}`);

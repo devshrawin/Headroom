@@ -228,8 +228,14 @@ try {
       const still = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName);
       eq(still, 'none', 'with reduced motion the preview stays still');
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      await waitFor(async () => (await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName)) !== 'none');
       const anim = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName);
+      const frame = () => page.screenshot({ clip: { x: 0, y: 0, width: 2, height: 2 } }); // headless only advances an animation when a frame is painted
+      await frame();
+      const x1 = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).backgroundPositionX); await page.waitForTimeout(500); await frame();
+      const x2 = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).backgroundPositionX);
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      ok(x1 !== x2, 'the rainbow colours should keep running in the preview: ' + x1 + ' then ' + x2);
       ok(/hr-rainbow/.test(anim), 'the rainbow preview should animate: ' + anim);
       await page.locator('label.fx-tile:has(input[value="none"])').click();
       ok(await waitFor(async () => (await settings()).barEffect === 'none'), 'turning it off should save');

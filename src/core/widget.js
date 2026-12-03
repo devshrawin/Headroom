@@ -291,6 +291,10 @@
     const fx = AM.BAR_EFFECTS && AM.BAR_EFFECTS.includes(lastSettings.barEffect) ? lastSettings.barEffect : 'none';
     if (fx !== 'none') wrap.setAttribute('data-fx', fx); else wrap.removeAttribute('data-fx');
     wrap.style.setProperty('--hr-k', String(FX_K[level] || 1));
+    if (fx === 'heartbeat' && typeof getComputedStyle === 'function') { // each level's own colour decides which way its beat goes (see AM.beatFilter)
+      const cs = getComputedStyle(wrap);
+      for (const k of Object.keys(BAR_VARS)) wrap.style.setProperty('--hr-bf-' + k, AM.beatFilter(cs.getPropertyValue(BAR_VARS[k])));
+    }
   }
 
   // The page's look ('light' | 'dark' | null when unknown), re-read on every render: sites switch themes, and the
