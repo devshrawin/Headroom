@@ -2,34 +2,103 @@
 
 # Headroom
 
-**Your AI usage limit, as a thin bar on the page, under a living background.**
+**See how much AI you have left without leaving the chat.** A thin usage bar on Claude, ChatGPT, Gemini and a dozen more AI sites, an optional live background behind your chat, and private stats on how you use them.
 
-<p align="center"><a href="https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb"><img alt="Add to Chrome: Headroom on the Chrome Web Store" src="https://img.shields.io/badge/Add%20to%20Chrome-Free%20on%20the%20Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=1f1d2b" height="64"></a></p>
+<p align="center"><a href="https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb"><img alt="Add to Chrome: Headroom on the Chrome Web Store" src="https://img.shields.io/badge/Add%20to%20Chrome-Headroom-5b3fbf?style=for-the-badge&logo=googlechrome&logoColor=white" height="44"></a></p>
 
-<p align="center">Version 2.0 · MIT · no account, no server, nothing leaves your computer except an optional weather lookup</p>
+<p align="center">Version 2.1.1 · MIT · no account, no server, nothing leaves your computer except an optional weather lookup</p>
 
-[**Install from the Chrome Web Store**](https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb) · [What's new in 2.0](CHANGELOG.md) · [Privacy](docs/privacy.md)
+[**Install from the Chrome Web Store**](https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb) · [Changelog](CHANGELOG.md) · [Privacy](docs/privacy.md)
+
+<p align="center"><img src="docs/screenshots/hero.jpg" alt="Headroom on an AI chat page: the usage bar along the top edge, with its label showing 52 percent used and when it resets, over a live weather sky" width="100%"></p>
+
+## What you get
+
+- **A usage bar on every AI site you use.** It fills as you use your limit. Point at it for the number, click it for every limit and when each one resets.
+- **Alerts before you hit a limit.** A desktop notice when a limit gets close, when it is nearly out, and when it resets.
+- **A bar that looks the way you want.** Your own colours for each level, and six animated effects: rainbow, nuclear, pulse, scanner, heartbeat and sparkle.
+- **A live background, if you like.** The real weather where you are, or a dark fluid that follows your cursor.
+- **Stats for nerds.** Which AI you use, on which model, when you are busiest and how close you get to your limits. Counted on your computer, numbers only, never any text.
+- **Private by design.** No account, no server, no analytics. Message text is never stored.
+
+## Features
+
+### The usage bar and its details
+
+A thin bar sits on any edge of the page (drag it to the top, bottom, left or right; it remembers). It fills as you use your limit and changes colour and shape as you get close. **Point at it** for the percentage and when it resets. **Click it** (or press Enter) for the details panel.
+
+<p align="center"><img src="docs/screenshots/panel.jpg" alt="The details panel open on a golden-hour sky: one limit at 70 percent with a progress bar, the reset time, an estimate tag, a settings gear and a Turn off weather button" width="100%"></p>
+
+The panel shows every limit for that site with its own bar and reset time, and tags where each number came from: **real** (read from the site's own usage data), **estimate** (counted from your sends against a limit you set) or **banner** (the site itself said you hit a limit). On Claude, ChatGPT and Gemini it also shows how long the open chat is, how long the prompt cache stays warm and what your next message will cost. Reset times read as a clock time ("resets at 5:23 PM") or as time left ("resets in 3h 20m"), your choice. The panel closes by itself after 10 seconds of no use, and everything works from the keyboard.
+
+Works on **Claude, ChatGPT, Gemini, Grok, Perplexity, Kimi, DeepSeek, Qwen, Le Chat, Copilot, Meta AI, Poe**, and any other AI chat site you add under *Other AI sites*.
+
+### Make the bar yours
+
+Everything about how the bar looks is in **Settings → Meter**.
 
 <p align="center">
-  <img src="docs/store/assets/1-clear-day.png" alt="The usage bar along the top of an AI chat page, under a real-weather sky" width="48%">
-  <img src="docs/store/assets/3-fluid.png" alt="The optional Fluid background that follows the cursor" width="48%">
+  <img src="docs/screenshots/settings-bar-colours.png" alt="Settings, Bar colours: presets (Default, Pink, Neon green, Ocean, Sunset, Mono) and a colour picker for each level: plenty left, getting close, nearly out, limit reached" width="49%">
+  <img src="docs/screenshots/settings-bar-effects.png" alt="Settings, Bar effect: Off, Rainbow, Nuclear, Pulse, Scanner, Heartbeat and Sparkle, each with a live animated preview" width="49%">
+</p>
+
+- **Bar colours:** pick a preset (pink, neon green, ocean, sunset, mono) or any colour for each of the four levels. The levels also differ by shape (dot, half dot, triangle, square), so colour is never the only signal.
+- **Where the levels change** follows your notification thresholds, so the colours and the alerts never disagree.
+- **Bar effects:** *Rainbow* runs a seamless RGB colour flow along the bar. *Nuclear* glows neon green and flickers, turning yellow-green, orange and red as the level rises. *Pulse* breathes. *Scanner* sweeps a light along the bar. *Heartbeat* gives a double beat (a bright colour dips to a darker shade of itself, a dark one flashes lighter). *Sparkle* sends glints along it. Every effect gets faster as you get closer to a limit, and stays still if your system asks for reduced motion.
+
+<p align="center"><img src="docs/screenshots/bar-rainbow.jpg" alt="The rainbow bar effect along the top of a chat page" width="100%"></p>
+
+### Alerts
+
+**Settings → Notifications** sets two fixed levels, *Getting close* and *Nearly out* (75% and 90% by default); the last level, *Limit reached*, is always 100%. You get a desktop notice as a limit crosses each one, and another when it resets. A notice holds only the service, the meter and the percentage.
+
+<p align="center"><img src="docs/screenshots/settings-alerts.png" alt="Settings, Notifications: Getting close at 75 percent, Nearly out at 90 percent, Limit reached fixed at 100 percent" width="70%"></p>
+
+### Live backgrounds
+
+Behind the chat, if you want it. Pick one in **Settings → Appearance** (or in the first-run guide).
+
+<p align="center">
+  <img src="docs/screenshots/rain.jpg" alt="The weather sky in the rain" width="49%">
+  <img src="docs/screenshots/fluid.jpg" alt="The Fluid background: coloured smoke following the cursor on a dark page" width="49%">
+</p>
+
+- **Weather sky** follows the real weather where you are: clear, partly cloudy, overcast, drizzle, rain, thunderstorm, snow and fog, with the sun and moon at the real hour and clouds that move with the real wind. It needs one thing: **where you are**. Headroom asks for it in the first-run guide and at the top of Settings → Appearance: use your location (Chrome asks once) or type a city.
+- **Fluid** is black until you move the cursor, then coloured smoke follows it and fades. It needs no place and no forecast.
+- Either one leaves the page readable: text on the background switches between near-black and white by itself, and a clean strip is kept around the message box. One click turns it off from the panel on the page.
+
+### Stats for nerds
+
+**Settings → Stats for nerds** shows how you use your AI sites. It is a small history kept on your computer: per day, per site, how many messages, in which hour and on which model, plus when a limit reached one of your alert levels. Never any text, never sent anywhere.
+
+<p align="center"><img src="docs/screenshots/stats.png" alt="Stats for nerds: tiles for messages, active days, busiest hour, streak and most used site, a stacked bar chart of messages per day coloured by site, and a weekday-by-hour heatmap" width="100%"></p>
+
+- **Messages over time** per day (per week for a year), coloured by site, with a table view for screen readers. 7 days, 30 days, 90 days or a year.
+- **When you use AI:** a weekday-by-hour heatmap of your busy hours.
+- **Which AI and which model**, by name: `claude-sonnet-4-5-20250929` reads as "Sonnet 4.5", and Claude gets a Sonnet / Opus / Haiku share.
+- **Limit pressure:** how often each limit reached each alert level.
+- **Import your Claude history** (one time, on request): Claude keeps no counter of its own, so this reads *when* you sent messages in your 100 most recent chats, through an open claude.ai tab, and adds them. Only the time and the model are kept.
+- **Export as CSV**, or clear it all.
+
+<p align="center">
+  <img src="docs/screenshots/stats-models.png" alt="Which AI and Which model: share of messages per site, and models by name with a Sonnet, Opus and Haiku share for Claude" width="49%">
+  <img src="docs/screenshots/snake.png" alt="A snake game played on the heatmap: the snake eats the busy hours, with a diamond gift on the board and double points active" width="49%">
+</p>
+
+And because a heatmap is begging for it: press **Play snake** under it. The snake eats your busiest hours (a cell is worth its message count), picks up gifts (a star, a diamond for double points, a snowflake for slow motion, a ghost to pass through yourself, scissors), and goes out with a bang.
+
+### First-run guide and Settings
+
+A short, picture-led guide opens on first install. Its step 4 lets you pick a background and, for the weather sky, say where you are, right there.
+
+<p align="center">
+  <img src="docs/screenshots/welcome-location.png" alt="The first-run guide, step 4: choose Weather sky, Fluid or no background, and for the sky use your location or type a city" width="100%">
 </p>
 <p align="center">
-  <img src="docs/store/assets/4-settings-weather.png" alt="The redesigned Settings page: choose the weather sky or the fluid" width="48%">
-  <img src="docs/store/assets/5-welcome.png" alt="The new first-run guide" width="48%">
+  <img src="docs/screenshots/settings-appearance.png" alt="Settings, Appearance: the background choice, your place, the weather right now and the look controls" width="100%">
 </p>
 
-*Formerly AI Meter. Old exported settings files still import and load.*
-
-A Chrome extension with two jobs on the AI sites you use. It shows how much of your usage limit is left on **Claude, ChatGPT, Gemini, Grok, Perplexity, Kimi, DeepSeek, Qwen, Le Chat, Copilot, Meta AI, Poe and any other AI chat site you add**, as a thin bar along the edge of the page and a toolbar badge. And it can put a **living background behind your chat**: the **real weather** (the sun, moon and stars at the real hour, clouds moving with the real wind, rain, snow, fog, lightning, falling leaves in autumn), or a dark **fluid** that swirls and glows and follows your cursor. You choose in Settings → Weather → Background.
-
-## What's new in 2.0
-
-- **Redesigned Settings and Welcome:** a sidebar with live summaries, cards that use wide screens, a preview picker for the background, and a picture-led first-run guide. Responsive from phone widths to ultrawide, light and dark.
-- **A second background, Fluid:** black until you move the cursor, then coloured smoke follows it and fades. Needs no place and no forecast.
-- **Your own bar colours:** presets (pink, neon green, ocean and more) or any colour for each level, in Settings → Appearance. The Weather section is now called Appearance.
-- **A clean message box:** no pale plates, frames or strips left around it on any page colour, and text on the background switches between near-black and white by itself so it stays readable.
-- **Sturdier:** batched work for pages with thousands of elements, Windows high-contrast support, a Settings page that never shows a stale section, and a much larger automated test suite (unit tests, browser scenarios, pixel tests and an accessibility scan). The full list is in [CHANGELOG.md](CHANGELOG.md).
+Settings is one page at a time with a left nav that shows a live summary of each section, search, and everything saves as you change it. It also has **Export / Import settings** (a backup of your limits, thresholds and options, never your usage, your debug log or your place).
 
 ## Install
 
@@ -42,7 +111,6 @@ A Chrome extension with two jobs on the AI sites you use. It shows how much of y
 3. Click **Load unpacked** and pick the repo folder (the one with `manifest.json`).
 4. A short "how it works" page opens on first install. Open any supported site: a thin bar appears along the top of the page (point at it for the percentage, click or press Enter for details; drag it to the bottom, left or right edge if you prefer, and use the gear in the details panel to open Settings). Open **Settings → Weather** to choose your place and switch the sky on.
 
-Settings is one page at a time with a left nav and search, and everything saves as you change it. It also has **Export / Import settings** (a backup file with your limits, thresholds and meter and weather options, never usage data or your place) and a link to the first-run guide.
 
 ## How each provider is measured
 
@@ -67,11 +135,11 @@ Every meter is tagged with where its number came from:
 
 Every site also gets two free signals: the site's own limit notices (banner watcher) and HTTP 429 responses (with `Retry-After` as the reset time).
 
-Estimate limits change often and differ by plan — set yours in **Settings → Estimate rules**.
+Estimate limits change often and differ by plan — set yours in **Settings → Limits**.
 
 ## Weather
 
-Settings → **Weather**. Choose where you are with **Use my location** (Chrome asks once) or by typing a city. From then on every AI site you use gets a sky behind the chat that follows the real weather.
+Settings → **Appearance**. Choose where you are with **Use my location** (Chrome asks once) or by typing a city. From then on every AI site you use gets a sky behind the chat that follows the real weather.
 
 - **What it shows.** Clear, partly cloudy, overcast, drizzle, rain, thunderstorm, snow and fog, with the sun and moon at the real hour (from the real sunrise and sunset), clouds that move the way the real wind blows, and falling leaves (autumn) or petals (spring). India gets a monsoon, not four temperate seasons.
 - **Two backgrounds (2.0).** Settings → Appearance → **Background** picks the real-weather sky or a dark **fluid** that swirls and follows your cursor (it needs no place and no forecast, and only moves when you move the mouse). Both sit behind the page, never block clicks, pause in hidden tabs and honour reduced motion; text on top turns white or near-black on its own. The fluid is a trimmed port of Pavel Dobryakov's MIT-licensed WebGL Fluid Simulation (see `THIRD_PARTY_NOTICES.md`); a standalone demo is `tools/fluid-demo/index.html`.
@@ -109,7 +177,7 @@ Headroom is on the Chrome Web Store: **[chromewebstore.google.com/detail/headroo
 
 Providers change internal APIs without notice. If a meter stops updating:
 
-1. Settings → Debug → enable logging, then reload the site's tab.
+1. Settings → Help and debug → enable logging, then reload the site's tab.
 2. Use the site normally (send a message, open its usage/settings page).
 3. Back in Settings, **Copy log**. It shows whether the network hook is active, every POST / WebSocket send (body keys only), full usage/limit responses, the shape of other JSON responses, and adapter errors.
 4. Update the matching file in `src/adapters/` (parsers live in `src/core/parsers.js` with tests in `test/`).
@@ -135,10 +203,12 @@ src/
     widget.js          on-page meter bar (shadow DOM)
     weather-data.js    weather codes, seasons, sun times, the look of the sky (pure functions)
     sky-palette.js     hour x season x weather to sky colours and amounts (pure functions)
+    stats.js           the local usage history behind Settings > Stats for nerds (pure functions + storage)
     weather-sky.js     the weather sky renderer (WebGL), injected on demand; also clears the page backdrops and picks the text colour
     fluid-sim.js       the optional "Fluid" background (WebGL fluid simulation that follows the cursor), injected on demand
   adapters/            one file per provider; generic.js = counting sites + user-added sites
-  options/  welcome/          settings page, first-run guide
+  options/             settings page (options.js, snake.js = the game on the heatmap)
+  welcome/             first-run guide (welcome.js: pick a background and a place)
   (no images: the weather sky is drawn by one shader)
 scripts/build-store-zip.mjs   builds the Web Store zip into release/<date>/ (npm run store-zip)
 tools/                        preview pages for the weather, and the site smoke test
@@ -178,14 +248,6 @@ Then add it to `content_scripts` + `host_permissions` in `manifest.json` and to 
 ## Smoke-testing every site
 
 `tools/site-smoke/` injects the extension's real scripts into a live page with an in-memory `chrome.*` stub, for checking that it mounts, picks the right adapter, hooks the network and finds the chat box and header selectors, without installing the extension. Run `node tools/site-smoke/build.mjs 8801`, serve the repo root with any static file server on port 8801 (for example `npx http-server -p 8801`), and open `http://localhost:8801/tools/site-smoke/loader.html?to=https://grok.com` in a browser (the bundle rides along in `window.name`; sites that isolate tabs, like ChatGPT, clear it and only the selector checks can run). Signed-out only: usage endpoints need a login. Last run 2026-10-27: see `docs/site-smoke-2026-10-27.md`.
-
-## Development
-
-```bash
-npm test          # unit tests (Node 20+)
-npm run icons     # regenerate icons
-npm run zip       # package for the Chrome Web Store
-```
 
 ## License
 

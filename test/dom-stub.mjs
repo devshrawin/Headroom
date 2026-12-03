@@ -33,6 +33,7 @@ export class FakeEl {
   appendChild(k) { this.append(k); return k; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
   attachShadow() { this.shadow = new FakeEl('#shadow', this.ownerDocument); this.shadow.parent = this; return this.shadow; }
   addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
   fire(type, ev = {}) { (this.listeners[type] || []).forEach((fn) => fn({ target: this, clientX: 0, clientY: 0, pointerId: 1, ...ev })); }

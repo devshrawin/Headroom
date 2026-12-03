@@ -1,4 +1,4 @@
-importScripts('core/quotas.js', 'core/common.js', 'core/weather-data.js');
+importScripts('core/quotas.js', 'core/common.js', 'core/stats.js', 'core/weather-data.js');
 
 const AM = globalThis.Headroom;
 const COLORS = { low: '#16a34a', mid: '#d97706', high: '#dc2626', none: '#78716c' };
@@ -34,6 +34,7 @@ async function checkThresholds(entry, settings) {
     } else if (reached > prev) {
       notified[key] = reached;
       changed = true;
+      if (AM.stats) AM.stats.hit(entry.provider, m.label, reached); // for the limit pressure view in Settings > Stats
       const reset = AM.resetText(m, Date.now(), settings.resetFormat);
       chrome.notifications.create(`headroom|${key}|${reached}|${Date.now()}`, {
         type: 'basic',

@@ -25,7 +25,7 @@
           <li><a href="#step1"><span class="n" aria-hidden="true">1</span><span>Open an AI site</span></a></li>
           <li><a href="#step2"><span class="n" aria-hidden="true">2</span><span>Click it for the details</span></a></li>
           <li><a href="#step3"><span class="n" aria-hidden="true">3</span><span>Drag it anywhere</span></a></li>
-          <li><a href="#step4"><span class="n" aria-hidden="true">4</span><span>Optional: a live background</span></a></li>
+          <li><a href="#step4"><span class="n" aria-hidden="true">4</span><span>Pick a live background and where you are</span></a></li>
           <li><a href="#step5"><span class="n" aria-hidden="true">5</span><span>Know where a number comes from</span></a></li>
           <li><a href="#done"><span class="n ok" aria-hidden="true">✓</span><span>You are set</span></a></li>
         </ol>
@@ -113,13 +113,21 @@
         </div>
         <div class="txt">
           <p class="kicker"><span class="num">4</span>Step 4 of 5</p>
-          <h2 id="s4">Optional: a live background</h2>
-          <p>Put a moving background behind the chat. Pick one:</p>
-          <ul class="pair">
-            <li><b>Weather sky</b> follows the real weather and time of day where you are. Choose your place first.</li>
-            <li><b>Fluid</b> is dark coloured smoke that swirls, glows and follows your cursor. It needs no place.</li>
-          </ul>
-          <p>Choose it in <a class="crumb" href="../options/options.html#weather">Settings <span aria-hidden="true">›</span> Appearance <span aria-hidden="true">›</span> Background</a>. You can switch it off there, or from the bar's panel.</p>
+          <h2 id="s4">Pick a live background</h2>
+          <p>A moving background behind the chat. You can change it, or turn it off, any time in Settings.</p>
+          <div class="choose" role="group" aria-label="Background">
+            <button type="button" class="opt" data-bg="sky" aria-pressed="false"><b>Weather sky</b><span>Follows the real weather and time of day where you are.</span></button>
+            <button type="button" class="opt" data-bg="fluid" aria-pressed="false"><b>Fluid</b><span>Dark coloured smoke that follows your cursor. Nothing to set up.</span></button>
+            <button type="button" class="opt" data-bg="off" aria-pressed="false"><b>No background</b><span>Just the usage bar.</span></button>
+          </div>
+          <div class="place" id="place" hidden>
+            <p class="place-h"><b>Where are you?</b> <span id="place-cur" class="pill warn">No place yet</span></p>
+            <p class="place-d">The weather sky needs a place, nothing else. Only the rounded coordinates go to a free weather service (open-meteo.com).</p>
+            <div class="place-row"><button type="button" class="button" data-act="locate">Use my location</button><span>Chrome asks once.</span></div>
+            <div class="place-row"><input id="city" type="search" placeholder="or type a city, then press Enter" aria-label="City"><button type="button" class="button alt" data-act="search">Search</button></div>
+            <ul id="found" class="results" hidden></ul>
+            <p id="wmsg" class="place-msg" role="status"></p>
+          </div>
           <a class="next" href="#step5">Next: where a number comes from</a>
         </div>
       </div>
@@ -151,6 +159,7 @@
         <div class="done-txt">
           <h2 id="done-h">You are set</h2>
           <p>Headroom already runs on the AI sites you use. Open one to see the bar.</p>
+          <p class="done-warn" id="done-warn" hidden>The weather sky is on but has no place yet, so it will not show. Go back to step 4 and choose where you are.</p>
           <div class="actions">
             <a class="button" href="../options/options.html">Open Settings</a>
             <a class="button alt" href="https://github.com/devshrawin/Headroom/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Privacy policy</a>
@@ -164,5 +173,9 @@
   <footer class="in foot">
     <p class="hint">Need another site? Add it under <b>Other AI sites</b> in Settings. Headroom is an independent project, not affiliated with the AI services it works with.</p>
   </footer>
+  <script src="../core/quotas.js"></script>
+  <script src="../core/common.js"></script>
+  <script src="../core/weather-data.js"></script>
+  <script src="welcome.js"></script>
 </body>
 </html>

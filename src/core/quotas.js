@@ -23,6 +23,7 @@
   AM.CONTENT_BUNDLE = [
     'src/core/quotas.js',
     'src/core/common.js',
+    'src/core/stats.js',
     'src/core/page-tone.js',
     'src/core/parsers.js',
     'src/core/store.js',
@@ -98,6 +99,7 @@
   // Custom colours for the usage levels on the bar and the panel: '#rrggbb' only, anything else is dropped. (The levels are also told apart
   // by shape, so colour is never the only signal.)
   AM.BAR_LEVELS = ['ok', 'close', 'crit', 'empty'];
+  AM.BAR_EFFECTS = ['none', 'rainbow', 'nuclear', 'pulse', 'scanner', 'heartbeat', 'sparkle']; // animations for the bar (Settings > Meter)
   AM.cleanBarColours = (v) => {
     const out = {};
     for (const k of AM.BAR_LEVELS) { const x = v && typeof v === 'object' ? v[k] : null; if (typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x)) out[k] = x.toLowerCase(); }
@@ -118,6 +120,7 @@
     weatherStyle: 'sky', // 'sky' (the real weather) | 'fluid' (a dark, cursor-following fluid simulation)
     panelAutoClose: true, // close the on-page details panel after 10 seconds without any use of it
     resetFormat: 'clock', // how reset times read: 'clock' (resets at 5:23 PM) | 'left' (resets in 3h 20m)
+    barEffect: 'none', // an animation for the filled part of the bar: see AM.BAR_EFFECTS
     barColours: {}, // custom level colours for the bar ({ ok, close, crit, empty } as #rrggbb); empty = the defaults
     frostedStrips: false, // blur the page behind the cleared header and composer strips (off by default)
     weatherForce: null, // Settings → "Try a look": { weather?, season?, tod? } instead of the real thing
@@ -161,6 +164,7 @@
     weatherStyle: s && s.weatherStyle === 'fluid' ? 'fluid' : 'sky',
     frostedStrips: !!(s && s.frostedStrips === true),
     barColours: AM.cleanBarColours(s && s.barColours),
+    barEffect: AM.BAR_EFFECTS.includes(s && s.barEffect) ? s.barEffect : 'none',
     panelAutoClose: !(s && s.panelAutoClose === false),
     resetFormat: s && s.resetFormat === 'left' ? 'left' : 'clock',
     weatherForce: cleanForce(s && s.weatherForce),

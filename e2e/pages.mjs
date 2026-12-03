@@ -20,7 +20,7 @@ const onlyF = process.argv.includes('--functional-only');
 const onlyM = process.argv.includes('--matrix-only');
 const WIDTHS = quick ? [360, 1280, 2560] : [360, 768, 1280, 1440, 1920, 2560];
 const SCHEMES = ['light', 'dark'];
-const PAGES = ['weather', 'meter', 'limits', 'alerts', 'sites', 'data', 'help'];
+const PAGES = ['weather', 'meter', 'stats', 'limits', 'alerts', 'sites', 'data', 'help'];
 const AXE = path.join(here, 'node_modules', 'axe-core', 'axe.min.js');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 
@@ -55,6 +55,8 @@ try {
 
   const setStore = (obj) => sw.evaluate((o) => chrome.storage.local.set(o), obj);
   const clearStore = () => sw.evaluate(() => chrome.storage.local.clear());
+  // a location for the "Use my location" buttons: Chrome's geolocation is allowed for the extension pages and set to a fixed place
+  const ctxGeo = async () => { await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (ok) => ok({ coords: { latitude: 51.51, longitude: -0.13 } }); }); }; // this page only: Chrome's own location prompt is not available to a test
   const getStore = (keys) => sw.evaluate((k) => chrome.storage.local.get(k), keys ?? null);
   const settings = async () => (await getStore('settings')).settings || {};
   const waitFor = async (fn, ms = 3000) => { const t0 = Date.now(); for (;;) { let v; try { v = await fn(); } catch { v = false; } if (v) return v; if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 80)); } };
@@ -86,6 +88,8 @@ try {
       settings: { weatherPlace: PLACE, customSites: [{ host: 'chat.example.com', limit: 20, windowHours: 5 }] },
       'debug.log': [{ t: Date.now(), provider: 'claude', kind: 'usage', method: 'GET', status: 200, url: 'https://claude.ai/api/x', body: '{"a":1}' }],
       'weather.error': { error: 'offline', t: Date.now() },
+      // a populated usage history, so the Stats page is scanned with its charts, heatmap and tables (not only its empty state)
+      'stats.v1': (() => { const pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now(), days = {}; for (let i = 0; i < 60; i++) { const d = new Date(now - i * 86400e3); if (i % 5 === 4) continue; days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 4, h: Object.assign(new Array(24).fill(0), { 9: 2, 15: 2 }), m: { opus: 3, sonnet: 1 } }, 'site:chat.example.com': { n: 1, h: Object.assign(new Array(24).fill(0), { 22: 1 }), m: { default: 1 } } }; } return { v: 1, since: now - 60 * 86400e3, seeded: true, days, hits: [{ t: now - 7200e3, p: 'claude', l: 'Weekly', v: 90 }, { t: now - 90000e3, p: 'claude', l: 'Weekly', v: 75 }] }; })(),
     });
     const targets = [...PAGES.map((p) => ({ name: p, rel: 'options/options.html#' + p })), { name: 'weather(fluid)', rel: 'options/options.html#weather', fluid: true }, { name: 'welcome', rel: 'welcome/welcome.html' }];
     const warnSeen = new Map();
@@ -186,11 +190,13 @@ try {
       await page.locator('label.sw:has(input[data-k="weather"])').click();
       ok(await waitFor(async () => (await navText('weather')) === 'Off'), 'Weather summary should say Off');
     });
-    await check('Appearance: section name, bar colour presets, pickers, reset', async () => {
+    await check('Appearance: section name; Meter: bar colour presets, pickers, reset', async () => {
       await reset();
       await optionsAt('weather');
       eq(await page.locator('#main h1').innerText(), 'Appearance', 'section title');
       ok((await page.locator('#nav').innerText()).includes('Appearance'), 'the sidebar names the section Appearance');
+      eq(await page.locator('[data-act="colourPreset"]').count(), 0, 'the bar colours moved to the Meter page');
+      await optionsAt('meter');
       // a preset saves its four colours, marks itself pressed, and the pickers show them
       await page.locator('[data-act="colourPreset"][data-preset="neon"]').click();
       ok(await waitFor(async () => { const b = (await settings()).barColours; return b && b.ok === '#39ff14' && b.crit === '#ff7a00' && b.empty === '#ff0055'; }), 'the Neon green preset did not save');
@@ -212,6 +218,29 @@ try {
       await page.fill('#nav-q', 'neon');
       await page.waitForTimeout(300);
       ok((await page.locator('#main').innerText()).toLowerCase().includes('bar colours'), 'search for "neon" should find the bar colours');
+    });
+    await check('Meter: bar effect tiles save, show in the sidebar summary, and animate in the preview', async () => {
+      await reset();
+      await optionsAt('meter');
+      eq(await page.locator('input[name="barEffect"]').count(), 7, 'seven effect choices');
+      eq(await page.locator('input[name="barEffect"][value="none"]').isChecked(), true, 'Off is the default');
+      await page.locator('label.fx-tile:has(input[value="rainbow"])').click();
+      ok(await waitFor(async () => (await settings()).barEffect === 'rainbow'), 'rainbow not saved');
+      ok(await waitFor(async () => /Rainbow/.test(await navText('meter'))), 'the Meter summary should name the effect: ' + await navText('meter'));
+      const still = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName);
+      eq(still, 'none', 'with reduced motion the preview stays still');
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      await waitFor(async () => (await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName)) !== 'none');
+      const anim = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName);
+      const frame = () => page.screenshot({ clip: { x: 0, y: 0, width: 2, height: 2 } }); // headless only advances an animation when a frame is painted
+      await frame();
+      const x1 = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).backgroundPositionX); await page.waitForTimeout(500); await frame();
+      const x2 = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).backgroundPositionX);
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      ok(x1 !== x2, 'the rainbow colours should keep running in the preview: ' + x1 + ' then ' + x2);
+      ok(/hr-rainbow/.test(anim), 'the rainbow preview should animate: ' + anim);
+      await page.locator('label.fx-tile:has(input[value="none"])').click();
+      ok(await waitFor(async () => (await settings()).barEffect === 'none'), 'turning it off should save');
     });
     await check('slider saves', async () => {
       await reset();
@@ -253,6 +282,99 @@ try {
       await page.waitForSelector('#main .page-h');
       ok(!/Results for/.test(await page.locator('#main h1').innerText()), 'clearing the search should show the page again');
     });
+    await check('stats page: empty state, then charts from seeded history, range switch, CSV, clear', async () => {
+      await reset();
+      await optionsAt('stats');
+      ok(/Nothing counted yet/.test(await page.locator('#main').innerText()), 'empty state should say nothing is counted yet');
+      const days = {}, pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now();
+      for (let i = 0; i < 40; i++) { const d = new Date(now - i * 86400e3); days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 3, h: Object.assign(new Array(24).fill(0), { 10: 2, 15: 1 }), m: { opus: 2, sonnet: 1 } }, chatgpt: { n: 1, h: Object.assign(new Array(24).fill(0), { 21: 1 }), m: { 'gpt-5': 1 } } }; }
+      await setStore({ 'stats.v1': { v: 1, since: now - 40 * 86400e3, seeded: true, days, hits: [{ t: now - 3600e3, p: 'claude', l: 'Weekly', v: 90 }] } });
+      await optionsAt('stats');
+      const txt = await page.locator('#main').innerText();
+      ok(/Messages over time/.test(txt) && /When you use AI/.test(txt) && /Which AI/.test(txt) && /Which model/.test(txt) && /Limit pressure/.test(txt), 'stats cards missing: ' + txt.slice(0, 200));
+      eq(await page.locator('svg.chart rect').count() > 20, true, 'the chart should draw bars');
+      ok(/Reached 90%/.test(txt), 'limit pressure should list the 90% crossing');
+      await page.locator('button[data-act="statsRange"][data-v="7"]').click();
+      ok(await waitFor(async () => (await page.locator('button[data-act="statsRange"][data-v="7"]').getAttribute('aria-pressed')) === 'true'), '7 days not selected');
+      ok(/\b28\b/.test(await page.locator('.stiles').innerText()), '7 days x 4 messages = 28 should show in the tiles');
+      await page.locator('button[data-act="statsRange"][data-v="365"]').click();
+      ok(await waitFor(async () => (await page.locator('svg.chart rect').count()) > 5), 'the year view should still draw');
+      await page.locator('button[data-act="statsClear"]').click();
+      ok(await waitFor(async () => { const s = (await getStore('stats.v1'))['stats.v1']; return !!s && Object.keys(s.days || {}).length === 0 && (s.hits || []).length === 0; }), 'clear should empty the stats');
+      ok(await waitFor(async () => /Nothing counted yet/.test(await page.locator('#main').innerText())), 'cleared page should show the empty state');
+    });
+    await check('snake on the heatmap: play, moves, pauses, stops with Escape, live refresh does not end it', async () => {
+      await reset();
+      const days = {}, pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now();
+      for (let i = 0; i < 20; i++) { const d = new Date(now - i * 86400e3); days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 3, h: Object.assign(new Array(24).fill(0), { 9: 2, 15: 1 }), m: { opus: 3 } } }; }
+      await setStore({ 'stats.v1': { v: 1, since: now - 20 * 86400e3, seeded: true, days, hits: [], live: {}, imp: { claude: { t: now, n: 1 } } } });
+      await optionsAt('stats');
+      eq(await page.locator('[data-act="claudeImport"]').count(), 0, 'the import card is gone once Claude history was imported');
+      await page.locator('#snake-btn').click();
+      ok(await waitFor(async () => (await page.locator('.sn-h').count()) === 1), 'the snake head should appear');
+      const a = await page.locator('.sn-h').boundingBox(); await page.waitForTimeout(700); const b = await page.locator('.sn-h').boundingBox();
+      ok(a.x !== b.x || a.y !== b.y, 'the snake should move by itself');
+      const y0 = await page.evaluate(() => scrollY); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150);
+      eq(await page.evaluate(() => scrollY), y0, 'arrow keys must not scroll the page while playing');
+      await page.keyboard.press('Space'); ok(/Paused/.test(await page.locator('#snake-live').innerText()), 'Space should pause');
+      await setStore({ 'stats.v1': { v: 1, since: now - 20 * 86400e3, seeded: true, days, hits: [], live: {}, imp: { claude: { t: now, n: 1 } } } }); await page.waitForTimeout(2200);
+      eq(await page.locator('.sn-h').count(), 1, 'a stats refresh must not end a game in progress');
+      await page.keyboard.press('Space'); // resume
+      // death: force a collision, see the animation, the game-over screen, and Enter to start again
+      await page.evaluate(() => { const s = snakeGame.state(); s.snake = [{ r: 3, c: 5 }, { r: 3, c: 4 }, { r: 4, c: 4 }, { r: 4, c: 5 }, { r: 4, c: 6 }, { r: 3, c: 6 }]; s.dir = 'down'; s.lastDir = 'right'; s.fx.ghost = 0; });
+      ok(await waitFor(async () => (await page.locator('.heat.sn-shake').count()) === 1 || (await page.locator('.sn-over').count()) === 1), 'dying should shake the board or show the game-over screen');
+      ok(await waitFor(async () => (await page.locator('.sn-over').count()) === 1), 'the game-over screen should appear after the animation');
+      ok(/Game over/.test(await page.locator('.sn-over').innerText()), 'it should say game over');
+      await page.keyboard.press('Enter');
+      ok(await waitFor(async () => (await page.locator('.sn-over').count()) === 0 && (await page.locator('.sn-h').count()) === 1), 'Enter should start a new game');
+      // a gift, picked up by the head
+      await page.evaluate(() => { const s = snakeGame.state(), h = s.snake[0]; s.gift = { r: h.r, c: (h.c + 1) % s.cols, kind: 'diamond', ttl: 20 }; s.dir = 'right'; s.lastDir = 'right'; });
+      ok(await waitFor(async () => /\u00D72/.test(await page.locator('#snake-fx').innerText())), 'picking up a diamond should show the x2 effect');
+      await page.keyboard.press('Escape');
+      ok(await waitFor(async () => (await page.locator('.sn-h').count()) === 0), 'Escape should stop the game');
+      eq(await page.locator('#snake-btn').innerText(), 'Play snake', 'the button is back');
+    });
+    await check('location is asked for: Welcome step 4 and a banner at the top of Appearance', async () => {
+      // no place yet, the sky on (the defaults)
+      await clearStore(); await setStore({ settings: {} });
+      await open('welcome/welcome.html', 1280, 'light');
+      eq(await page.locator('[data-bg="sky"]').getAttribute('aria-pressed'), 'true', 'the sky is the default choice');
+      ok(await page.locator('#place').isVisible(), 'the place form shows while the sky is chosen');
+      ok(/No place yet/.test(await page.locator('#place-cur').innerText()), 'it says there is no place yet');
+      ok(await page.locator('#done-warn').isVisible(), 'the last step warns that the sky has no place');
+      await page.locator('[data-bg="fluid"]').click();
+      ok(await waitFor(async () => (await settings()).weatherStyle === 'fluid'), 'choosing Fluid saves');
+      ok(!(await page.locator('#place').isVisible()), 'Fluid needs no place: the form hides');
+      await page.locator('[data-bg="off"]').click();
+      ok(await waitFor(async () => (await settings()).weather === false), 'choosing no background saves');
+      await page.locator('[data-bg="sky"]').click();
+      ok(await waitFor(async () => (await settings()).weather === true && (await settings()).weatherStyle === 'sky'), 'choosing the sky saves');
+      // a location from Chrome becomes the place
+      await ctxGeo();
+      await page.locator('[data-act="locate"]').click();
+      ok(await waitFor(async () => { const p = (await settings()).weatherPlace; return p && p.lat === 51.51 && p.lon === -0.13; }), 'Use my location should save the place');
+      ok(/Your location/.test(await page.locator('#place-cur').innerText()), 'the form shows the saved place');
+      ok(!(await page.locator('#done-warn').isVisible()), 'the warning goes once there is a place');
+      // Settings: the banner is there without a place, first on the page, and gone with one
+      await clearStore(); await setStore({ settings: {} });
+      await optionsAt('weather');
+      ok(await page.locator('.place-cta').isVisible(), 'Appearance should ask for the place at the top');
+      ok(/choose where you are/i.test(await page.locator('.place-cta').innerText()), 'the banner says what to do');
+      const firstCard = await page.locator('#main .card').first().getAttribute('class');
+      ok(/place-cta/.test(firstCard), 'the banner is the first card on the page');
+      await page.locator('[data-act="focusCity"]').click();
+      ok(await waitFor(async () => (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'city'), 'the cursor goes to the city box');
+      await ctxGeo();
+      await page.locator('.place-cta [data-act="locate"]').click();
+      ok(await waitFor(async () => !!(await settings()).weatherPlace), 'locating from the banner saves the place');
+      ok(await waitFor(async () => (await page.locator('.place-cta').count()) === 0), 'the banner goes once there is a place');
+      // choosing the sky with no place shows the banner again
+      await reset({ weatherPlace: null, weatherStyle: 'fluid' });
+      await optionsAt('weather');
+      eq(await page.locator('.place-cta').count(), 0, 'no banner with Fluid');
+      await page.locator('label.bgopt:has(input[value="sky"])').click();
+      ok(await waitFor(async () => (await page.locator('.place-cta').count()) === 1), 'picking the sky without a place shows the banner');
+    });
     await check('reset time format persists', async () => {
       await reset();
       await optionsAt('meter');
@@ -263,11 +385,11 @@ try {
     });
     await check('bar colour ranges follow the notification thresholds', async () => {
       await reset({ thresholds: [50, 75, 100] });
-      await optionsAt('weather');
+      await optionsAt('meter');
       const txt = await page.locator('main, body').first().innerText();
       ok(/under 50%/.test(txt) && /50% to 74%/.test(txt) && /75% to 99%/.test(txt), 'colour ranges should read 50 / 75 for thresholds 50,75,100: ' + txt.slice(0, 0));
       await reset();
-      await optionsAt('weather');
+      await optionsAt('meter');
       const t2 = await page.locator('main, body').first().innerText();
       ok(/under 75%/.test(t2) && /75% to 89%/.test(t2) && /90% to 99%/.test(t2), 'colour ranges should read 75 / 90 by default');
     });
@@ -281,8 +403,8 @@ try {
       await cl.fill('40'); await cr.fill('60');
       ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[40,60,100]'), 'thresholds [40,60,100] not saved live');
       ok(await waitFor(async () => (await navText('alerts')) === 'At 40%, 60%, 100%'), 'Notifications summary wrong: ' + await navText('alerts'));
-      // the colour card ranges follow
-      await optionsAt('weather');
+      // the colour card ranges follow (the card is on the Meter page)
+      await optionsAt('meter');
       const txt = await page.locator('main, body').first().innerText();
       ok(/under 40%/.test(txt) && /40% to 59%/.test(txt) && /60% to 99%/.test(txt), 'colour ranges did not follow 40 / 60');
       // junk is put back to the nearest valid value, never saved as extra levels

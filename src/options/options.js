@@ -18,6 +18,8 @@ const IC = {
   sun: 'M8 10.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5 M8 1.5v1.5 M8 13v1.5 M1.5 8H3 M13 8h1.5 M3.4 3.4l1 1 M11.6 11.6l1 1 M3.4 12.6l1-1 M11.6 4.4l1-1',
   gauge: 'M2.8 11.5a5.5 5.5 0 1 1 10.4 0 M8 9l2.2-2.2',
   sliders: 'M3 4h10 M3 8h10 M3 12h10 M6 2.5v3 M10 6.5v3 M5 10.5v3',
+  chart: 'M3 13.5V8 M8 13.5V2.5 M13 13.5V5.5',
+  nerd: 'M8 14.4a6.4 6.4 0 1 0 0-12.8a6.4 6.4 0 1 0 0 12.8 M5.2 8.9a1.9 1.9 0 1 0 0-3.8a1.9 1.9 0 1 0 0 3.8 M10.8 8.9a1.9 1.9 0 1 0 0-3.8a1.9 1.9 0 1 0 0 3.8 M7.1 7h1.8 M5.8 11.2c.6.7 1.4 1 2.2 1s1.6-.3 2.2-1',
   bell: 'M4 11.5h8l-1-1.5V7a3 3 0 0 0-6 0v3z M6.5 13a1.5 1.5 0 0 0 3 0',
   globe: 'M8 14a6 6 0 1 0 0-12a6 6 0 1 0 0 12 M2 8h12 M8 2c1.7 1.8 2.5 3.8 2.5 6S9.7 12.2 8 14C6.3 12.2 5.5 10.2 5.5 8S6.3 3.8 8 2',
   box: 'M2.5 5.5l5.5-3 5.5 3v5l-5.5 3-5.5-3z M2.5 5.5L8 8.5l5.5-3 M8 8.5v5',
@@ -33,16 +35,18 @@ const IC = {
 const ic = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${IC[n]}"></path></svg>`;
 const PAGES = [
   { id: 'weather', label: 'Appearance', icon: 'sun', title: 'Appearance', desc: 'How Headroom looks: a living background behind your AI chat (your real weather, or a swirling fluid) and the colours of the usage bar.' },
-  { id: 'meter', label: 'Meter', icon: 'gauge', title: 'Meter', desc: 'The thin usage bar along the edge of the page.' },
+  { id: 'meter', label: 'Meter', icon: 'gauge', title: 'Meter', desc: 'The thin usage bar along the edge of the page: where it sits, its colours, its effect and the details panel.' },
   { id: 'limits', label: 'Limits', icon: 'sliders', title: 'Estimate limits', desc: 'For sites that show no usage, Headroom counts your messages against limits you set.' },
   { id: 'alerts', label: 'Notifications', icon: 'bell', title: 'Notifications', desc: 'Desktop alerts as a limit fills up and when it resets.' },
   { id: 'sites', label: 'Other AI sites', icon: 'globe', title: 'Other AI sites', desc: 'Add any AI chat site that is not built in.' },
   { id: 'data', label: 'Backup and data', icon: 'box', title: 'Backup and data', desc: 'Export your settings, bring them back, or start fresh.' },
   { id: 'help', label: 'Help and debug', icon: 'help', title: 'Help and debug', desc: 'Version, privacy, and the debug log for when a number looks wrong.' },
+  { id: 'stats', label: 'Stats for nerds', icon: 'nerd', title: 'Stats for nerds', desc: 'How you use your AI sites: which ones, when, and how close you get to the limits. Counted here in your browser, never any text, never sent anywhere.' },
 ];
 const INDEX = [
-  ['Show the background', 'weather'], ['Close the details panel by itself after 10 seconds', 'meter'], ['Page report: copy the layout of a page to trace a display problem', 'help'], ['Bar colours and presets: pink, neon green and more', 'weather'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
+  ['Show the background', 'weather'], ['Close the details panel by itself after 10 seconds', 'meter'], ['Page report: copy the layout of a page to trace a display problem', 'help'], ['Bar colours and presets: pink, neon green and more', 'meter'], ['Bar effect: rainbow, nuclear, pulse, scanner, heartbeat, sparkle animation', 'meter'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
   ['Frosted strips', 'weather'], ['Try a look: weather, season, time of day', 'weather'], ['Show the meter', 'meter'], ['Meter position: top, bottom, left or right', 'meter'], ['Chat length and cache details', 'meter'],
+  ['Stats for nerds: usage stats, messages per day, sites, models, busiest hours', 'stats'], ['Export usage stats as CSV', 'stats'], ['Clear usage stats', 'stats'], ['Limit pressure: how often a limit reached an alert', 'stats'],
   ['Estimate limits and rules', 'limits'], ['Notification thresholds', 'alerts'], ['Desktop notifications', 'alerts'], ['Add a site', 'sites'],
   ['Export settings', 'data'], ['Import settings', 'data'], ['Restore defaults', 'data'], ['Clear usage data', 'data'], ['Debug log', 'help'], ['Privacy policy', 'help'],
 ];
@@ -120,6 +124,19 @@ function bgPicker(bg) {
       </span>
     </label>`).join('')}</div>`;
 }
+// The weather sky is on but has no place: it would show nothing, so asking for the place comes first, at the top of the page.
+const needPlace = () => !!S && S.weather !== false && bgOf() === 'sky' && !S.weatherPlace;
+function placeCta() {
+  return `<section class="card place-cta" aria-labelledby="h-cta">
+    <header class="card-h">${ic('pin')}<div><h2 class="card-t" id="h-cta">One more step: choose where you are</h2><p class="card-d">The weather sky is on, but it needs a place to show anything. Nothing else is asked.</p></div></header>
+    <div class="set-row stack"><div class="set-c">
+      <div class="row"><button class="btn primary" type="button" data-act="locate">${ic('pin')}Use my location</button><button class="btn" type="button" data-act="focusCity">Type a city instead</button></div>
+      <div id="wmsg-top" class="muted" role="status"></div>
+    </div></div>
+  </section>`;
+}
+// after a render that now shows the banner (or the place card): put the cursor in the city box
+const focusCity = () => { const i = $('#city'); if (i) { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); } };
 async function weatherPage() {
   const got = await chrome.storage.local.get(['weather.data', 'weather.error']);
   const data = got['weather.data'] || null, err = got['weather.error'] || null;
@@ -140,6 +157,7 @@ async function weatherPage() {
     : `<div class="now">${tile}<div class="muted">${place ? 'No weather yet. It loads in a moment, or press refresh.' : 'Choose a place first.'}</div></div>`;
   return `<div class="wx" data-bg="${bg}">
   ${head(PAGES[0])}
+  ${needPlace() ? placeCta() : ''}
   <section class="card hero" aria-labelledby="h-bg">
     ${row('Show the background', 'A background behind the chat on the AI sites you use. It never blocks the page or your clicks.', sw('weather', 'On', S.weather), 'master')}
     <div class="hero-pick">
@@ -148,7 +166,6 @@ async function weatherPage() {
     </div>
   </section>
   ${grid(
-    colourCard(),
     card('Your place', `
       ${row('Where the weather is for', 'Pick one of the two ways.', `<div>${placeHtml}</div>`)}
       <div class="set-row stack"><div class="set-c">
@@ -181,7 +198,7 @@ async function setPlace(p) {
   S.weatherPlace = { name: p.name, lat: p.lat, lon: p.lon };
   S.weather = true;
   await saveNow();
-  $('#wmsg') && ($('#wmsg').textContent = 'Place saved. Loading the weather…');
+  document.querySelectorAll('#wmsg, #wmsg-top').forEach((m) => { m.textContent = 'Place saved. Loading the weather…'; });
   try { await chrome.runtime.sendMessage({ type: 'headroom:weatherNow' }); } catch {}
   status('Place saved');
   render();
@@ -189,7 +206,7 @@ async function setPlace(p) {
 function useLocation() {
   // An extension page asks for the location with Chrome's normal location prompt, so no manifest permission is needed.
   // (Look #wmsg up again on each update: render() may replace it.)
-  const say = (t) => { const m = $('#wmsg'); if (m) m.textContent = t; };
+  const say = (t) => { document.querySelectorAll('#wmsg, #wmsg-top').forEach((m) => { m.textContent = t; }); };
   if (!navigator.geolocation) return say('This browser cannot give a location. Type a city instead.');
   say('Asking Chrome for your location… look for a prompt near the address bar.');
   try {
@@ -217,25 +234,41 @@ async function searchCity() {
     box._list = list;
   } catch (e) { if (msg) msg.textContent = 'Search failed: ' + e.message; }
 }
-// Asks the AI tab you used last for its page report (the content script answers; nothing is read from the page here) and copies it.
+// Asks the open AI tabs, most recently used first, for their page report (the content script answers; nothing is read from the page here),
+// uses the first one that answers, and copies it. The report is also shown in a box, in case Chrome refuses the copy.
 async function pageReport() {
   const say = (t) => { const m = $('#rmsg'); if (m) m.textContent = t; };
+  const show = (text) => {
+    let box = $('#rtext');
+    if (!box) { box = document.createElement('textarea'); box.id = 'rtext'; box.readOnly = true; box.rows = 6; box.className = 'wide'; box.setAttribute('aria-label', 'Page report'); box.style.cssText = 'width:100%;max-width:640px;margin-top:8px;font:12px/1.4 ui-monospace,Consolas,monospace'; const m = $('#rmsg'); if (m) m.after(box); }
+    box.value = text;
+  };
   say('Looking for an open AI tab…');
   try {
     const hosts = [...AM.PROVIDERS.flatMap((p) => p.hosts), ...((S && S.customSites) || []).map((x) => x.host)];
     const tabs = await chrome.tabs.query({ url: hosts.flatMap((h) => ['https://' + h + '/*', 'https://*.' + h + '/*']) });
-    if (!tabs.length) return say('Open one of your AI sites in another tab first, then press this again.');
-    tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
-    let r = null;
-    try { r = await chrome.tabs.sendMessage(tabs[0].id, { type: 'headroom:pageReport' }); } catch {}
-    if (!r || !r.ok) return say(r && r.error === 'off' ? 'The background is off in that tab. Turn it on (Appearance), reload the tab, and try again.' : 'That tab did not answer. Reload it and try again.');
+    if (!tabs.length) return say('No AI site is open. Open one in another tab (the page with the problem), then press this again.');
+    tabs.sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    let r = null, off = 0, silent = 0;
+    for (const t of tabs) {
+      let x = null;
+      try { x = await chrome.tabs.sendMessage(t.id, { type: 'headroom:pageReport' }); } catch {}
+      if (x && x.ok) { r = x; break; }
+      if (x && x.error === 'off') off++; else silent++;
+    }
+    if (!r) {
+      if (off && !silent) return say('Found ' + off + ' AI tab(s), but the background is off in them. Turn it on (Appearance), reload the tab, and try again.');
+      return say('Found ' + tabs.length + ' AI tab(s) but none answered. They were probably opened before Headroom was updated: reload the tab with the problem (F5), wait for it to finish loading, then press this again.');
+    }
+    show(r.text);
     let ok = false;
     try { await navigator.clipboard.writeText(r.text); ok = true; } catch {}
     if (!ok) {
       try { const ta = document.createElement('textarea'); ta.value = r.text; ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch {}
     }
-    say(ok ? 'Copied the report from ' + (r.host || 'that tab') + '. Paste it where you were asked for it.' : 'Chrome did not allow copying.');
-  } catch (e) { say('Could not copy the report (' + String((e && e.message) || e).slice(0, 80) + ').'); }
+    if (!ok) { const b = $('#rtext'); if (b) { b.focus(); b.select(); } }
+    say(ok ? 'Copied the report from ' + (r.host || 'that tab') + '. Paste it where you were asked for it. (It is also in the box below.)' : 'Chrome did not allow copying, so the report is in the box below: it is selected, press Ctrl+C.');
+  } catch (e) { say('Could not get the report (' + String((e && e.message) || e).slice(0, 80) + ').'); }
 }
 function setColour(level, value) {
   if (!AM.BAR_LEVELS.includes(level)) return;
@@ -253,6 +286,185 @@ function pickForce() {
 }
 
 // ---------- meter, alerts ----------
+// ---------- usage stats ----------
+let statsRange = 30; // days shown: 7, 30, 90 or 365
+let snakeGame = null, statsHeat = null; // the snake game on the heatmap (see snake.js) and the counts it is played on
+const PCOL = ['#5b3fbf', '#0e9f8e', '#e07a1f', '#d6336c', '#2f80ed', '#7cb518', '#9b59b6', '#c9a227', '#5d6d7e', '#e74c3c'];
+const provName = (p) => { const x = AM.PROVIDERS.find((q) => q.id === p); return x ? x.name : String(p).replace(/^site:/, ''); };
+const provColour = (p) => { const i = AM.PROVIDERS.findIndex((q) => q.id === p); if (i >= 0) return PCOL[i % PCOL.length]; let h = 0; for (const ch of String(p)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PCOL[h % PCOL.length]; };
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const hr12 = (h) => (h === 0 ? '12 AM' : h < 12 ? h + ' AM' : h === 12 ? '12 PM' : h - 12 + ' PM');
+const shortDay = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+const plural = (n, w) => n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's');
+
+const sb = (x) => `<div class="sbody">${x}</div>`; // the padded body of a stats card
+// A model name as people say it: claude-sonnet-4-5-20250929 -> "Sonnet 4.5", claude-3-5-haiku -> "Haiku 3.5", gpt-4o -> "GPT-4o".
+function modelLabel(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === 'default') return 'Not reported';
+  if (s === 'auto') return 'Auto';
+  const x = s.toLowerCase().replace(/-\d{8}$/, '').replace(/-latest$/, '');
+  const m = /(?:claude[-_ ])?(?:(\d)(?:[-_.](\d))?[-_ ])?(opus|sonnet|haiku)(?:[-_ ](\d)(?:[-_.](\d))?)?/.exec(x);
+  if (m) { const v = m[1] ? [m[1], m[2]] : [m[4], m[5]]; return m[3][0].toUpperCase() + m[3].slice(1) + (v[0] ? ' ' + v.filter(Boolean).join('.') : ''); }
+  if (/^gpt-/.test(x)) return 'GPT-' + s.slice(4);
+  return s;
+}
+const modelFamily = (raw) => { const m = /(opus|sonnet|haiku)/i.exec(String(raw || '')); return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : ''; };
+function tile(label, value, sub = '') { return `<div class="stile"><div class="stile-l">${esc(label)}</div><div class="stile-v">${value}</div>${sub ? `<div class="stile-s">${sub}</div>` : ''}</div>`; }
+
+// stacked bars, one per day (one per week for a year), coloured by site
+function dayChart(q) {
+  const weekly = q.range > 90;
+  const groups = [];
+  if (!weekly) for (const d of q.days) groups.push({ label: shortDay(d.date), total: d.total, by: d.by });
+  else for (let i = 0; i < q.days.length; i += 7) {
+    const part = q.days.slice(i, i + 7), by = {};
+    for (const d of part) for (const p of Object.keys(d.by)) by[p] = (by[p] || 0) + d.by[p];
+    groups.push({ label: 'Week of ' + shortDay(part[0].date), total: part.reduce((a, d) => a + d.total, 0), by });
+  }
+  const max = Math.max(1, ...groups.map((g) => g.total));
+  const top = [4, 10, 20, 40, 50, 100, 200, 400, 500, 1000, 2000, 5000, 10000].find((n) => n >= max) || Math.ceil(max / 1000) * 1000; // a round top for the axis
+  const W = 720, H = 230, L = 38, R = 6, T = 10, B = 26, pw = W - L - R, ph = H - T - B;
+  const slot = pw / groups.length, bw = Math.max(1, slot * (groups.length > 60 ? .82 : .7));
+  const y = (v) => T + ph - (v / top) * ph;
+  const ticks = [0, top / 2, top].map((v) => Math.round(v));
+  const order = q.byProvider.map((x) => x.p);
+  let s = `<div class="chart-wrap" tabindex="0" role="region" aria-label="Messages chart, scrolls sideways on a narrow window"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc('Messages per ' + (weekly ? 'week' : 'day') + ', ' + plural(q.total, 'message') + ' in the last ' + q.range + ' days')}" preserveAspectRatio="xMidYMid meet">`;
+  for (const t of ticks) s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="gridline"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" class="axis">${t}</text>`;
+  groups.forEach((g, i) => {
+    const x = L + i * slot + (slot - bw) / 2;
+    let yy = T + ph; const tip = g.label + ': ' + plural(g.total, 'message') + (g.total ? ' (' + order.filter((p) => g.by[p]).map((p) => provName(p) + ' ' + g.by[p]).join(', ') + ')' : '');
+    s += `<g><title>${esc(tip)}</title>`;
+    if (!g.total) s += `<rect x="${x}" y="${T + ph - 1}" width="${bw}" height="1" class="zero"/>`;
+    for (const p of order) { const n = g.by[p] || 0; if (!n) continue; const h = (n / top) * ph; yy -= h; s += `<rect x="${x}" y="${yy}" width="${bw}" height="${Math.max(.5, h)}" rx="${bw > 6 ? 1.5 : 0}" fill="${provColour(p)}"/>`; }
+    s += '</g>';
+  });
+  const lab = [0, Math.floor((groups.length - 1) / 2), groups.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  for (const i of lab) s += `<text x="${L + i * slot + slot / 2}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === groups.length - 1 ? 'end' : 'middle'}" class="axis">${esc(groups[i].label.replace('Week of ', ''))}</text>`;
+  s += '</svg></div>';
+  const legend = `<ul class="legend">${order.map((p) => `<li><i style="background:${provColour(p)}"></i>${esc(provName(p))}</li>`).join('')}</ul>`;
+  const rows = groups.filter((g) => g.total).map((g) => `<tr><th scope="row">${esc(g.label)}</th>${order.map((p) => `<td>${g.by[p] || 0}</td>`).join('')}<td>${g.total}</td></tr>`).join('');
+  const table = `<details class="as-table"><summary>Show as a table</summary><div class="tbl-wrap" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">${weekly ? 'Week' : 'Day'}</th>${order.map((p) => `<th scope="col">${esc(provName(p))}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  return sb(s + legend + table);
+}
+
+// weekday x hour of day: when you actually use AI
+function heatmap(q) {
+  statsHeat = q.heat;
+  const max = Math.max(1, ...q.heat.flat());
+  let cells = '';
+  for (let d = 0; d < 7; d++) {
+    cells += `<div class="hm-r" aria-hidden="true"><span class="hm-l">${WD[d]}</span>`;
+    for (let h = 0; h < 24; h++) {
+      const v = q.heat[d][h], a = v ? Math.round(14 + (v / max) * 86) : 0;
+      cells += `<span class="hm-c${v ? '' : ' z'}" style="${v ? 'background:color-mix(in srgb, var(--accent) ' + a + '%, transparent)' : ''}" title="${esc(WD[d] + ' ' + hr12(h) + ': ' + plural(v, 'message'))}"></span>`;
+    }
+    cells += '</div>';
+  }
+  const hours = '<div class="hm-r hm-h" aria-hidden="true"><span class="hm-l"></span>' + Array.from({ length: 24 }, (_, h) => `<span class="hm-t">${h % 6 === 0 ? hr12(h).replace(' ', '') : ''}</span>`).join('') + '</div>';
+  const best = q.peakHour >= 0 ? 'Busiest hour ' + hr12(q.peakHour) + ', busiest day ' + ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][q.peakWeekday] + '.' : 'No messages in this period.';
+  return sb(`<div class="heat" tabindex="0" role="img" aria-label="${esc('Heatmap of messages by weekday and hour. ' + best)}">${hours}${cells}</div><p class="muted">${esc(best)} Darker means more messages.</p>${q.heat.flat().some((v) => v > 0) ? `<div class="snake-bar"><button type="button" class="btn sm" id="snake-btn" data-act="snakePlay">Play snake</button><span id="snake-score" class="muted"></span><span id="snake-best" class="muted"></span><span id="snake-fx" class="snake-fx"></span><span id="snake-live" class="sr-only" role="status" aria-live="polite"></span></div>` : ''}`);
+}
+
+function bars(items, total, colourOf, label) {
+  return (`<ul class="rank">${items.map((it) => `<li><span class="rk-n">${esc(label(it))}</span><span class="rk-b"><i style="width:${Math.max(2, it.n / Math.max(1, items[0].n) * 100)}%;background:${colourOf(it)}"></i></span><span class="rk-v">${it.n.toLocaleString()} <em>${total ? Math.round(it.n / total * 100) : 0}%</em></span></li>`).join('')}</ul>`);
+}
+
+function claudeImportCard(q) {
+  if (q.imp && q.imp.claude) return '';
+  return card('Add your Claude history', sb(`<p class="muted">Headroom only started counting when this feature arrived, and Claude keeps no counter of its own, so Claude starts empty. This fills in the past: once, through an open claude.ai tab, it reads <b>when</b> you sent messages in your 100 most recent chats, and which model. Only the time and the model are kept, never any text. It takes about a minute.</p><div class="row"><button type="button" class="btn" data-act="claudeImport">Import Claude history</button></div><p id="cimp" class="muted" role="status" aria-live="polite"></p>`), { icon: 'nerd', sub: 'One time, from claude.ai.', cls: 'span-all' });
+}
+async function claudeImport() {
+  const say = (t) => { const m = $('#cimp'); if (m) m.textContent = t; };
+  const btn = $('[data-act="claudeImport"]'); if (btn) btn.disabled = true;
+  const done = () => { if (btn) btn.disabled = false; };
+  try {
+    const tabs = await chrome.tabs.query({ url: ['https://claude.ai/*'] });
+    if (!tabs.length) { done(); return say('Open claude.ai in another tab (signed in), then press this again.'); }
+    tabs.sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    say('Reading your recent chats…');
+    let r = null;
+    for (const t of tabs) { try { r = await chrome.tabs.sendMessage(t.id, { type: 'headroom:claudeHistory', max: 100 }); } catch { r = null; } if (r && r.ok) break; }
+    chrome.storage.local.remove('claude.import');
+    if (!r || !r.ok) { done(); return say(r && r.error && r.error !== 'not-claude' ? 'Claude did not answer (' + r.error + '). Try again in a minute.' : 'No open claude.ai tab answered. Reload the claude.ai tab (F5), wait for it to load, then try again.'); }
+    const n = await AM.stats.importHistory('claude', r.events || []);
+    status('Added ' + n + ' Claude messages.');
+    return render();
+  } catch (e) { done(); say('Could not import (' + String((e && e.message) || e).slice(0, 80) + ').'); }
+}
+function snakeToggle() {
+  if (snakeGame && snakeGame.active()) return snakeGame.stop();
+  const heat = $('.heat'); if (!heat || !statsHeat || !AM.Snake) return;
+  snakeGame = AM.Snake.mount(heat, statsHeat, { score: $('#snake-score'), best: $('#snake-best'), live: $('#snake-live'), fx: $('#snake-fx') }, () => { snakeGame = null; render(); });
+  if (!snakeGame) return;
+  const b = $('#snake-btn'); if (b) b.textContent = 'Stop snake';
+  heat.focus({ preventScroll: true }); // so Space pauses the game instead of pressing the button
+}
+
+async function statsPage() {
+  let raw = await AM.stats.read();
+  if (!raw.seeded) { await AM.stats.ensureSeeded(); raw = await AM.stats.read(); }
+  const q = AM.stats.query(raw, statsRange);
+  const range = `<div class="seg" role="group" aria-label="Period">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']].map(([n, l]) => `<button type="button" class="segb" data-act="statsRange" data-v="${n}" aria-pressed="${statsRange === n}">${l}</button>`).join('')}</div>`;
+  const since = q.since ? 'Counting since ' + new Date(q.since).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) + '. ' : '';
+  const note = `<p class="muted stats-note">${since}Only messages sent from this browser are counted (not your phone or desktop apps), and only the number, the time and the model, never any text. Nothing leaves your computer.</p>`;
+  if (!q.hasAny) {
+    return `${head(PAGES.find((p) => p.id === 'stats'))}${grid(claudeImportCard(q), card('Nothing counted yet', sb(`<div class="empty-stats"><p>Use any of your AI sites and the numbers appear here: messages per day, which site and model, and when you are busiest.</p>${note}</div>`), { icon: 'nerd' }))}`;
+  }
+  const delta = q.prev ? (q.total >= q.prev ? '\u25B2 ' : '\u25BC ') + Math.abs(Math.round((q.total - q.prev) / q.prev * 100)) + '% vs the period before' : q.total ? 'Nothing in the period before' : '';
+  const topSite = q.byProvider[0];
+  const tiles = [
+    tile('Messages', q.total.toLocaleString(), esc(delta)),
+    tile('Active days', q.activeDays + ' <span class="stile-u">of ' + q.range + '</span>', q.activeDays ? esc('About ' + (Math.round(q.avgPerActiveDay * 10) / 10) + ' messages a day, busiest ' + shortDay(q.busiest.date)) : ''),
+    tile('Busiest hour', q.peakHour >= 0 ? hr12(q.peakHour) : '-', q.peakWeekday >= 0 ? esc('Most on ' + ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][q.peakWeekday]) : ''),
+    tile('Streak', plural(q.streak, 'day'), esc('Longest in this period: ' + q.longestStreak)),
+    tile('Most used', topSite ? esc(provName(topSite.p)) : '-', topSite ? esc(Math.round(topSite.n / Math.max(1, q.total) * 100) + '% of your messages') : ''),
+  ].join('');
+  const perSite = card('Which AI', sb(bars(q.byProvider, q.total, (x) => provColour(x.p), (x) => provName(x.p))), { icon: 'globe', sub: 'Share of your messages by site.' });
+  // models: the top 5 for each of the 4 busiest sites
+  const modelGroups = q.byProvider.slice(0, 4).map((pv) => {
+    // the same model under different dated names is one model; Claude also gets a Sonnet / Opus / Haiku summary
+    const merged = new Map();
+    for (const m of q.models.filter((x) => x.p === pv.p)) { const k = modelLabel(m.m); merged.set(k, (merged.get(k) || 0) + m.n); }
+    const list = [...merged.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([m, n]) => ({ m, n }));
+    let fam = '';
+    if (pv.p === 'claude') {
+      const f = {}; for (const m of q.models.filter((x) => x.p === 'claude')) { const k = modelFamily(m.m) || 'Other'; f[k] = (f[k] || 0) + m.n; }
+      const rows = Object.entries(f).sort((a, b) => b[1] - a[1]);
+      if (rows.some(([k]) => k !== 'Other')) fam = '<p class="fam">' + rows.map(([k, n]) => '<b>' + esc(k) + '</b> ' + Math.round(n / Math.max(1, pv.n) * 100) + '%').join(' · ') + '</p>';
+    }
+    return `<div class="mg"><h3 class="mg-t"><i style="background:${provColour(pv.p)}"></i>${esc(provName(pv.p))}</h3>${fam}${bars(list, pv.n, () => provColour(pv.p), (x) => x.m)}</div>`;
+  }).join('');
+  const perModel = card('Which model', sb(modelGroups || '<p class="muted">No model names were seen.</p>'), { icon: 'sliders', sub: 'Where a site tells Headroom which model you used.' });
+  // limit pressure
+  const levels = [...new Set(q.hits.length ? Object.values(q.pressure).flatMap((r) => Object.keys(r).map(Number)) : [])].sort((a, b) => a - b);
+  const pressure = levels.length
+    ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Table"><table class="pressure"><thead><tr><th scope="col">Site</th>${levels.map((v) => `<th scope="col">Reached ${v}%</th>`).join('')}</tr></thead><tbody>${Object.keys(q.pressure).map((p) => `<tr><th scope="row"><i style="background:${provColour(p)}"></i>${esc(provName(p))}</th>${levels.map((v) => `<td>${q.pressure[p][v] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+       <ul class="recent">${q.hits.slice(0, 6).map((x) => `<li><span>${esc(new Date(x.t).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + new Date(x.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</span> ${esc(provName(x.p))}${x.l ? ' \u00B7 ' + esc(x.l) : ''} <b>${x.v}%</b></li>`).join('')}</ul>`
+    : '<p class="muted">No limit has crossed an alert in this period. (This is recorded while desktop notifications are on, each time a limit crosses one of your thresholds.)</p>';
+  const limitCard = card('Limit pressure', sb(pressure), { icon: 'bell', sub: 'How often a limit got as far as one of your notification levels.' });
+  const tools = card('Your data', sb(`<div class="row"><button class="btn" type="button" data-act="statsExport">Export as CSV</button><button class="btn" type="button" data-act="statsClear">Clear usage stats</button></div>${note}`), { icon: 'box' });
+  return `${head(PAGES.find((p) => p.id === 'stats'))}
+    <div class="stats-bar">${range}</div>
+    <div class="stiles">${tiles}</div>
+    ${grid(claudeImportCard(q), card('Messages over time', dayChart(q), { icon: 'chart', sub: q.range > 90 ? 'One bar per week.' : 'One bar per day, coloured by site.', cls: 'span-all' }),
+      card('When you use AI', heatmap(q), { icon: 'sun', sub: 'Weekday against hour of day, in your own time.', cls: 'span-all' }),
+      perSite, perModel, limitCard, tools)}`;
+}
+
+// ---------- bar effects ----------
+{ const st = document.createElement('style'); st.textContent = AM.BAR_FX_CSS || ''; document.head.append(st); } // the same animations as the bar on the page
+const FX_LIST = [['none', 'Off', 'A plain bar'], ['rainbow', 'Rainbow', 'A smooth RGB colour cycle'], ['nuclear', 'Nuclear', 'Glowing neon that flickers'], ['pulse', 'Pulse', 'Breathes in brightness'],
+  ['scanner', 'Scanner', 'A light sweeps along the bar'], ['heartbeat', 'Heartbeat', 'A double beat'], ['sparkle', 'Sparkle', 'Glints run along the bar']];
+const fxName = (id) => (FX_LIST.find((x) => x[0] === id) || FX_LIST[0])[1];
+function fxCard() {
+  const cur = AM.cleanBarColours(S.barColours);
+  const vars = AM.BAR_LEVELS.map((k) => '--hr-' + k + ':' + (cur[k] || COLOUR_DEFAULTS[k]) + ';--hr-bf-' + k + ':' + AM.beatFilter(cur[k] || COLOUR_DEFAULTS[k])).join(';');
+  const tiles = FX_LIST.map(([id, label, desc]) => `<label class="fx-tile"><input type="radio" name="barEffect" data-k="barEffect" value="${id}" ${S.barEffect === id ? 'checked' : ''}><span class="fx-in"><span class="fxdemo" ${id === 'none' ? '' : `data-fx="${id}"`} style="${vars}" aria-hidden="true"><i class="fill f-ok"></i></span><b>${esc(label)}</b><em>${esc(desc)}</em></span></label>`).join('');
+  return card('Bar effect', `<div class="sbody"><div class="fx-grid" role="radiogroup" aria-label="Bar effect">${tiles}</div>
+    <p class="muted fx-note">Rainbow and Nuclear paint the bar in their own colours; the others use your colours above. Every effect gets faster as you get closer to a limit, and stays still if your system asks for reduced motion. The shapes (dot, half dot, triangle, square) still show the level.</p></div>`, { icon: 'gauge', sub: 'An animation for the filled part of the bar, on every site.' });
+}
+
 // ---------- bar colours ----------
 const COLOUR_DEFAULTS = { ok: '#16794a', close: '#a85a00', crit: '#c42b2b', empty: '#7d1d3f' }; // the light-page defaults of the widget
 // (the ranges are worked out from the notification thresholds, see colourLevels())
@@ -290,6 +502,8 @@ function meterPage() {
     card('The bar', `${demo}
       ${row('Show the meter', 'Point at the bar for the percentage and when it resets, click it for the details.', sw('widget', 'On', S.widget))}
       ${row('Position', 'Which edge of the page the bar sits on. You can also drag the bar to another edge.', seg('meterStyle', [['bar-top', 'Top'], ['bar-bottom', 'Bottom'], ['bar-left', 'Left'], ['bar-right', 'Right']], S.meterStyle, 'Bar position'))}`, { icon: 'gauge', cls: 'meter-card' }),
+    colourCard(),
+    fxCard(),
     card('Details panel', `
       ${row('Close the panel by itself', 'Closes the details panel after 10 seconds without any use of it (moving the pointer over it, clicking, typing or scrolling all count as use). Turn it off to keep the panel open until you close it.', sw('panelAutoClose', 'On', S.panelAutoClose))}
       ${row('Reset time shows', 'How the bar, the panel and the alerts say when a limit frees up: the time it happens (resets at 5:23 PM) or how long is left (resets in 3h 20m).', seg('resetFormat', [['clock', 'Clock time'], ['left', 'Time left']], S.resetFormat, 'Reset time format'))}
@@ -319,7 +533,7 @@ function limitsPage() {
   // [redesign] each service is its own card (.prov), and #quotas is the grid that holds them
   const blocks = editable().map(({ id, name }) => {
     const rules = S.quotas[id] || AM.defaultQuotasFor(id, S);
-    return `<section class="card prov" data-provider="${esc(id)}"><header class="card-h"><div><h2 class="card-t">${esc(name)}</h2></div></header><div class="tbl-wrap"><table class="tbl" aria-label="${esc(name)} estimate rules">
+    return `<section class="card prov" data-provider="${esc(id)}"><header class="card-h"><div><h2 class="card-t">${esc(name)}</h2></div></header><div class="tbl-wrap" tabindex="0" role="region" aria-label="Table"><table class="tbl" aria-label="${esc(name)} estimate rules">
       <thead><tr><th>Label</th><th>Model pattern (regex)</th><th>Limit</th><th>Window (h)</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>
       ${rules.map((r) => ruleRow(r)).join('')}
       </tbody></table></div><div class="prov-foot"><button class="btn sm" type="button" data-add-rule="${esc(id)}">+ Add rule</button></div></section>`;
@@ -437,14 +651,15 @@ async function helpPage() {
 
 // ---------- shell ----------
 // [redesign] The sidebar: sections in three groups, each with a one-line summary of its current state, and a privacy note.
-const GROUPS = [['Look', ['weather', 'meter']], ['Usage', ['limits', 'alerts', 'sites']], ['Manage', ['data', 'help']]];
+const GROUPS = [['Look', ['weather', 'meter']], ['Usage', ['stats', 'limits', 'alerts', 'sites']], ['Manage', ['data', 'help']]];
 const EDGE = { 'bar-top': 'Top edge', 'bar-bottom': 'Bottom edge', 'bar-left': 'Left edge', 'bar-right': 'Right edge' };
 function navStatus(id) {
   if (!S) return '';
   try {
     switch (id) {
       case 'weather': return !S.weather ? 'Off' : bgOf() === 'fluid' ? 'Fluid' : S.weatherPlace ? 'Weather sky · ' + String(S.weatherPlace.name || 'your place').split(',')[0] : 'Weather sky · no place yet';
-      case 'meter': return S.widget ? EDGE[S.meterStyle] || 'Top edge' : 'Off';
+      case 'meter': return S.widget ? (EDGE[S.meterStyle] || 'Top edge') + (S.barEffect && S.barEffect !== 'none' ? ' \u00B7 ' + fxName(S.barEffect) : '') : 'Off';
+      case 'stats': return 'Sites, hours, models';
       case 'limits': { const n = editable().reduce((a, { id: q }) => a + (S.quotas[q] || AM.defaultQuotasFor(q, S)).length, 0); return n + ' rule' + (n === 1 ? '' : 's'); }
       case 'alerts': return S.notify ? 'At ' + S.thresholds.map((x) => x + '%').join(', ') : 'Off';
       case 'sites': return S.customSites.length ? S.customSites.length + ' added' : 'None added';
@@ -490,13 +705,14 @@ function resultsHtml() {
 }
 let renderSeq = 0;
 async function render() {
+  if (snakeGame) { snakeGame.destroy(); snakeGame = null; }
   const keepSearch = document.activeElement && document.activeElement.id === 'nav-q' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const keepNav = navFocus(); // [redesign] keep keyboard focus on the sidebar link
   $('#nav').innerHTML = navHtml();
   revealCurrent(); // [redesign]
   refocusNav(keepNav); // [redesign]
   if (keepSearch) { const n = $('#nav-q'); n.focus(); n.setSelectionRange(...keepSearch); }
-  const pages = { weather: weatherPage, meter: meterPage, limits: limitsPage, alerts: alertsPage, sites: sitesPage, data: dataPage, help: helpPage };
+  const pages = { weather: weatherPage, meter: meterPage, stats: statsPage, limits: limitsPage, alerts: alertsPage, sites: sitesPage, data: dataPage, help: helpPage };
   const my = ++renderSeq;
   const html = query.trim() ? resultsHtml() : await pages[page]();
   if (my === renderSeq) main.innerHTML = html; // a slower, older render must never overwrite a newer one
@@ -523,11 +739,24 @@ document.addEventListener('click', async (e) => {
   if (!act) return;
   switch (act.dataset.act) {
     case 'locate': return useLocation();
+    case 'focusCity': return focusCity();
     case 'search': return searchCity();
     case 'refresh': { status('Refreshing…'); try { await chrome.runtime.sendMessage({ type: 'headroom:weatherNow' }); } catch {} return render(); }
     case 'pageReport': return pageReport();
     case 'colourPreset': { const p = BAR_PRESETS.find((x) => x[0] === act.dataset.preset); if (!p) return; S.barColours = AM.cleanBarColours(p[2]); await saveNow(); status('Bar colours: ' + p[1]); return render(); }
     case 'colourReset': S.barColours = {}; await saveNow(); status('Default bar colours'); return render();
+    case 'claudeImport': return claudeImport();
+    case 'snakePlay': return snakeToggle();
+    case 'statsRange': statsRange = Number(act.dataset.v) || 30; return render();
+    case 'statsExport': {
+      const url = URL.createObjectURL(new Blob([AM.stats.csv(await AM.stats.read())], { type: 'text/csv' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'headroom-stats-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return status('Stats exported.');
+    }
+    case 'statsClear': if (!confirm('Delete your usage history? The counts and charts start again from zero. Your settings are not touched.')) return; await AM.stats.clear(); status('Usage stats cleared.'); return render();
     case 'live': S.weatherForce = null; await saveNow(); status('Showing the live weather'); return render();
     case 'addSite': return addSite();
     case 'export': {
@@ -592,6 +821,7 @@ document.addEventListener('change', (e) => {
   // [redesign] switching the background shows or hides the sky-only cards in place (no re-render, focus stays put)
   if (k === BG_KEY) { const wx = t.closest('.wx'); if (wx) wx.dataset.bg = bgOf(); }
   save();
+  if ((k === BG_KEY || k === 'weather') && page === 'weather' && needPlace()) render().then(focusCity); else if ((k === BG_KEY || k === 'weather') && page === 'weather') render();
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
@@ -610,7 +840,7 @@ addEventListener('pagehide', () => { if (dirty && S) saveNow(); });
 addEventListener('hashchange', () => { if (location.hash.slice(1) !== page) go(location.hash.slice(1)); });
 // Is the person typing in a field on this page? Then a re-render would wipe what they are typing: wait.
 const typing = () => { const a = document.activeElement; return !!a && a.closest && a.closest('#main') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|number)$/.test(a.type))); };
-let logRenderT = 0;
+let logRenderT = 0, statsT = 0;
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== 'local') return;
   // Settings changed somewhere else (the bar dragged to another edge, "Turn off weather" in the on-page panel, a second
@@ -625,6 +855,8 @@ chrome.storage.onChanged.addListener((c, area) => {
     }
   }
   if ((c['weather.data'] || c['weather.error']) && page === 'weather' && !query && !typing()) render();
+  if (c['claude.import'] && c['claude.import'].newValue && page === 'stats') { const m = $('#cimp'), v = c['claude.import'].newValue; if (m) m.textContent = 'Reading your recent chats… ' + v.done + ' of ' + v.total; }
+  if (c[AM.stats.KEY] && page === 'stats' && !query && !typing() && !statsT && !(snakeGame && snakeGame.active())) statsT = setTimeout(() => { statsT = 0; if (page === 'stats' && !query) render(); }, 1500);
   // a busy site writes the debug log many times a second: refresh the view at most every 2 s
   if (c['debug.log'] && page === 'help' && !query && !logRenderT) {
     logRenderT = setTimeout(() => { logRenderT = 0; if (page === 'help' && !query && !typing() && $('#log')) render(); }, 2000);

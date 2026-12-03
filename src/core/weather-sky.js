@@ -1034,12 +1034,14 @@ void main(){
       const w = Math.max(2, Math.round(win.innerWidth * k)), h = Math.max(2, Math.round(win.innerHeight * k));
       if (w === W && h === H) return;
       W = w; H = h; canvas.width = W; canvas.height = H; gl.viewport(0, 0, W, H);
+      fitCanvas(canvas, win);
       // changing the size clears the buffer (alpha is off, so it would show black): always draw again at once, and let the
       // next tick draw too. noDraw: the caller draws right after (the quality step-up at the top of a tick).
       last = 0;
       if (!noDraw && !lost && curU) frame(performance.now(), 0);
     };
-    const onWinResize = () => resize();
+    const onWinResize = () => { fitCanvas(canvas, win); resize(); };
+    const fitTimer = win.setInterval(() => fitCanvas(canvas, win), 2000); // the page may change its own zoom at any time
 
     // The canvas is always shown whole, in its own colours: no fade by night, no brightness or saturation filter. Sky strength and
     // the page's colour are blended inside the shader (uMix, uPage), before the ink band, so text contrast holds at any strength.
@@ -1272,7 +1274,7 @@ void main(){
         if (live === api) live = null;
         for (const m of plainMqs) m.removeEventListener('change', onPlain);
         stop();
-        win.clearInterval(maskTimer); win.clearInterval(sigTimer);
+        win.clearInterval(maskTimer); win.clearInterval(sigTimer); win.clearInterval(fitTimer);
         islandMo.disconnect(); if (islandRaf) win.cancelAnimationFrame(islandRaf); win.clearTimeout(islandTimer); islandQueue.clear(); win.clearTimeout(hoverT);
         doc.removeEventListener('pointerover', onHover, true); doc.removeEventListener('pointerout', onHover, true);
         doc.removeEventListener('focusin', onHover, true); doc.removeEventListener('focusout', onHover, true);
@@ -1331,6 +1333,24 @@ void main(){
     return api;
   }
 
+  // A canvas is a child of <html>, so when a page scales its root (CSS zoom or a transform: ChatGPT's desktop layout does) the canvas shrinks
+  // with it and the page colour shows around it, as pale margins. This measures where the canvas really is and puts it back over the whole
+  // window with a counter transform. Returns true when it had to correct. Safe to call often: it does nothing when the canvas is already right.
+  function fitCanvas(canvas, win) {
+    try {
+      const st = canvas.style, iw = win.innerWidth, ih = win.innerHeight;
+      if (st.transform) st.transform = '';
+      const r = canvas.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) return false;
+      if (Math.abs(r.left) < 1.5 && Math.abs(r.top) < 1.5 && Math.abs(r.width - iw) < 1.5 && Math.abs(r.height - ih) < 1.5) { st.transformOrigin = ''; return false; }
+      const sx = iw / r.width, sy = ih / r.height;
+      const px = r.width / Math.max(1, canvas.offsetWidth || iw), py = r.height / Math.max(1, canvas.offsetHeight || ih); // the page's own scale
+      st.transformOrigin = '0 0';
+      st.transform = 'translate(' + (-r.left / px) + 'px, ' + (-r.top / py) + 'px) scale(' + sx + ', ' + sy + ')';
+      return true;
+    } catch { return false; }
+  }
+
   // The layout around the message box, for tracing a display problem (the "Copy page report" button in the details panel). Shape only:
   // tag, id and class names, colours, sizes, positions and our own data-hr-* marks, never any text. Nothing is sent anywhere.
   function pageReport() {
@@ -1361,6 +1381,9 @@ void main(){
       iframes: [...doc.querySelectorAll('iframe')].map((f) => rect(f)),
       shadowHosts: [...doc.querySelectorAll('*')].filter((e) => e.shadowRoot).map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '')).slice(0, 20),
     };
+    // where the canvases really sit, and whether the page is zoomed or transformed (a canvas that does not reach the window edges shows the page colour there)
+    out.canvasRects = [...doc.querySelectorAll('canvas[data-headroom]')].map((cv) => { const cs = win.getComputedStyle(cv), r = cv.getBoundingClientRect(); return { kind: cv.getAttribute('data-headroom'), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], pos: cs.position, z: cs.zIndex, transform: cs.transform !== 'none' ? cs.transform : undefined, mixBlend: cs.mixBlendMode, filter: cs.filter !== 'none' ? cs.filter : undefined }; });
+    out.root = { zoom: win.getComputedStyle(root).zoom, transform: win.getComputedStyle(root).transform, bodyZoom: doc.body ? win.getComputedStyle(doc.body).zoom : null, bodyTransform: doc.body ? win.getComputedStyle(doc.body).transform : null, scroll: [Math.round(win.scrollX), Math.round(win.scrollY)], client: [root.clientWidth, root.clientHeight], bodyRect: doc.body ? (() => { const r = doc.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })() : null, vv: win.visualViewport ? [Math.round(win.visualViewport.offsetLeft), Math.round(win.visualViewport.offsetTop), Math.round(win.visualViewport.width), Math.round(win.visualViewport.height), win.visualViewport.scale] : null, rootChildren: [...doc.children].map((e) => e.tagName.toLowerCase()), htmlChildCanvases: [...root.children].filter((e) => e.tagName === 'CANVAS').length };
     const edit = doc.querySelector('textarea, [contenteditable="true"], [contenteditable=""], [role=textbox]');
     out.edit = edit ? desc(edit) : null;
     const chain = [];
@@ -1384,8 +1407,22 @@ void main(){
     for (const [name, x, y] of [['left', 90, vh - 60], ['right', vw - 90, vh - 60], ['leftHigh', 90, vh - 110]]) {
       try { out.stacks[name] = doc.elementsFromPoint(x, y).slice(0, 10).map((e) => e.tagName.toLowerCase() + '.' + short(e.getAttribute('class'), 50) + (e.hasAttribute('data-hr-sky') ? ' [sky]' : '') + (e.hasAttribute('data-hr-halo') ? ' [halo]' : '')); } catch {}
     }
+    // the top of the page too (a header or banner strip that stays pale): everything that touches the top 130 px, and what is stacked there
+    const topBoxes = [];
+    for (const el of doc.body ? doc.body.querySelectorAll('*') : []) {
+      if (el.hasAttribute('data-headroom')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < .5 || r.bottom <= 0 || r.top >= 130) continue;
+      if (r.width < vw * .12 && r.height < 20) continue; // skip icons and small buttons
+      topBoxes.push(desc(el));
+    }
+    out.boxesOnTheTop = topBoxes.slice(0, 60);
+    out.topStacks = {};
+    for (const [name, x, y] of [['mid', vw / 2, 14], ['midLow', vw / 2, 70], ['left', 200, 14], ['right', vw - 200, 14], ['far', vw - 30, 14]]) {
+      try { out.topStacks[name] = doc.elementsFromPoint(x, y).slice(0, 10).map((e) => e.tagName.toLowerCase() + '.' + short(e.getAttribute('class'), 50) + (e.hasAttribute('data-hr-sky') ? ' [sky]' : '') + (e.hasAttribute('data-hr-halo') ? ' [halo]' : '') + (e.hasAttribute('data-hr-island') ? ' [island]' : '')); } catch {}
+    }
     return out;
   }
 
-  AM.WeatherSky = { mount, pageReport, pageIsDark, makeGovernor, makeBatchQueue, isContentBlock, bandStep, plainLook, readGate, stats: () => (live ? live.stats() : null) };
+  AM.WeatherSky = { mount, pageReport, fitCanvas, pageIsDark, makeGovernor, makeBatchQueue, isContentBlock, bandStep, plainLook, readGate, stats: () => (live ? live.stats() : null) };
 })();

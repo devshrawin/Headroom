@@ -217,7 +217,7 @@
     host.setAttribute('data-headroom', '');
     root = host.attachShadow({ mode: 'open' });
     const style = el('style');
-    style.textContent = CSS;
+    style.textContent = CSS + (AM.BAR_FX_CSS || '');
     styleEl = style;
     wrap = el('div', 'wrap edge');
     appliedColours = '';
@@ -282,6 +282,19 @@
     appliedColours = sig;
     for (const k of Object.keys(BAR_VARS)) { if (c[k]) wrap.style.setProperty(BAR_VARS[k], c[k]); else wrap.style.removeProperty(BAR_VARS[k]); }
     if (c.crit) wrap.style.setProperty('--hr-crit-2', darker(c.crit, .62)); else wrap.style.removeProperty('--hr-crit-2'); // the second stripe of the "nearly out" pattern
+  }
+
+  // Bar effect (Settings > Meter > Bar effect): the wrapper says which one, and --hr-k shortens every animation as the usage level rises.
+  const FX_K = { ok: 1, close: .8, crit: .6, empty: .45 };
+  function applyBarEffect(level) {
+    if (!wrap) return;
+    const fx = AM.BAR_EFFECTS && AM.BAR_EFFECTS.includes(lastSettings.barEffect) ? lastSettings.barEffect : 'none';
+    if (fx !== 'none') wrap.setAttribute('data-fx', fx); else wrap.removeAttribute('data-fx');
+    wrap.style.setProperty('--hr-k', String(FX_K[level] || 1));
+    if (fx === 'heartbeat' && typeof getComputedStyle === 'function') { // each level's own colour decides which way its beat goes (see AM.beatFilter)
+      const cs = getComputedStyle(wrap);
+      for (const k of Object.keys(BAR_VARS)) wrap.style.setProperty('--hr-bf-' + k, AM.beatFilter(cs.getPropertyValue(BAR_VARS[k])));
+    }
   }
 
   // The page's look ('light' | 'dark' | null when unknown), re-read on every render: sites switch themes, and the
@@ -515,6 +528,14 @@
       wb.addEventListener('click', () => AM.setSetting('weather', !on));
       foot.append(wb);
     }
+    else if (AM.setSetting && lastSettings.weather !== false && lastSettings.weatherStyle !== 'fluid' && !lastSettings.weatherForce) {
+      // the weather sky is on but has no place, so it shows nothing: say so, and take the person to Settings
+      const pb = el('button', 'btn place-btn', 'Choose your place');
+      pb.type = 'button';
+      pb.title = 'The weather background needs to know where you are. Opens Settings.';
+      pb.addEventListener('click', () => { try { chrome.runtime.sendMessage({ type: 'headroom:openSettings' }); } catch {} });
+      foot.append(pb);
+    }
     panel.append(foot);
     panelBox.append(panel);
     if (!idleT && !hovering) armIdle(); // (a data refresh re-renders the panel: it must not restart the countdown)
@@ -531,6 +552,7 @@
     const top = AM.primaryMeter(meters);
     const topPct = top ? AM.pctOf(top) : null;
     const level = top ? levelOf(top, topPct) : 'unk';
+    applyBarEffect(level);
     const desc = last.problem ? AM.describeProblem(last.problem) : null;
     renderPanel(meters, now);
 

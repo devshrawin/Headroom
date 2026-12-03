@@ -198,3 +198,12 @@ test('levelBounds / usageLevel: the bar levels follow the notification threshold
   assert.equal(AM.usageLevel({ source: 'banner' }, 10, b), 'empty');
   assert.equal(AM.usageLevel({}, null, b), 'unk');
 });
+
+test('beatFilter: a bright colour beats by going darker, a dark one by going lighter, and always by a visible amount', () => {
+  const f = (c) => Number(/brightness\(([\d.]+)\)/.exec(AM.beatFilter(c))[1]);
+  for (const bright of ['#39ff14', '#ffe600', '#ffffff', '#ff4fa3', '#d4ff00', '#00c8ff', 'rgb(255, 230, 0)', '#ff0']) assert.ok(f(bright) <= 0.65, bright + ' should dip darker: ' + f(bright));
+  for (const dark of ['#16794a', '#7d1d3f', '#c42b2b', '#a85a00', '#2b2f55']) assert.ok(f(dark) >= 1.35 && f(dark) <= 2, dark + ' should flash lighter: ' + f(dark));
+  assert.equal(AM.beatFilter('#000000'), 'invert(.28)', 'pure black cannot be brightened');
+  assert.equal(AM.beatFilter(''), 'brightness(1.8)', 'an unknown colour falls back to a lighter flash');
+  assert.equal(AM.beatFilter('var(--x)'), 'brightness(1.8)');
+});

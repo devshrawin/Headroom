@@ -891,6 +891,7 @@
       const w = Math.max(2, Math.round(win.innerWidth * k)), h = Math.max(2, Math.round(win.innerHeight * k));
       if (w === W && h === H) return;
       W = w; H = h;
+      if (AM.WeatherSky && AM.WeatherSky.fitCanvas) AM.WeatherSky.fitCanvas(canvas, win);
       canvas.width = W; canvas.height = H; // this clears the buffer, so draw again at once
       initFramebuffers();
       render();
@@ -950,6 +951,7 @@
       } else start();
     };
     let resizeT = 0;
+    const fitTimer = win.setInterval(() => { if (AM.WeatherSky && AM.WeatherSky.fitCanvas) AM.WeatherSky.fitCanvas(canvas, win); }, 2000); // the page may scale its root (zoom or transform): keep the canvas over the whole window
     const onWinResize = () => { win.clearTimeout(resizeT); resizeT = win.setTimeout(() => { resizeT = 0; if (!destroyed && !lost) resize(); }, 150); };
 
     let api = null;
@@ -965,6 +967,7 @@
       destroy() {
         if (destroyed) return;
         destroyed = true;
+        win.clearInterval(fitTimer);
         stop();
         win.removeEventListener('mousemove', onMouseMove);
         win.removeEventListener('touchmove', onTouch);

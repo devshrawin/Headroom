@@ -293,6 +293,12 @@
       } catch (e) { reply({ ok: false, error: 'failed' }); }
       return;
     }
+    // Settings > Stats for nerds > "Import Claude history": the adapter reads the send times of your recent chats and hands them back
+    if (msg && msg.type === 'headroom:claudeHistory') {
+      if (!adapter || typeof adapter.history !== 'function') { reply({ ok: false, error: 'not-claude' }); return; }
+      adapter.history(Math.min(200, Math.max(1, Number(msg.max) || 100))).then((r) => reply({ ok: true, events: r.events, chats: r.chats })).catch((e) => reply({ ok: false, error: String((e && e.message) || e).slice(0, 80) }));
+      return true;
+    }
     if (msg && msg.type === 'headroom:refresh' && adapter) {
       refreshAdapter().finally(() => reply({ ok: true }));
       return true;

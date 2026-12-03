@@ -105,9 +105,13 @@
         return kept;
       });
     },
-    relabelLast(provider, model) {
+    relabelLast(provider, model, onChange) {
       return mutate(provider, (arr) => {
-        if (arr.length) arr[arr.length - 1].m = String(model || '').slice(0, 80);
+        if (arr.length) {
+          const last = arr[arr.length - 1], from = last.m;
+          last.m = String(model || '').slice(0, 80);
+          if (onChange) onChange({ t: last.t, from, to: last.m });
+        }
         return arr;
       });
     },
@@ -117,8 +121,9 @@
     const report = (events) => { if (!AM.dead) ctx.report('estimate', AM.countMeters(events, ctx.quotas())); };
     const safe = (p) => p.then(report).catch((e) => { if (!isInvalidated(e)) console.warn('[Headroom]', e); });
     return {
-      record: (model) => safe(AM.events.record(provider, model)),
-      relabelLast: (model) => safe(AM.events.relabelLast(provider, model)),
+      // each message is also counted in the long-term usage stats (Settings > Stats), after the event store has it
+      record: (model) => safe(AM.events.record(provider, model).then((arr) => { const last = arr[arr.length - 1]; if (AM.stats && last) AM.stats.record(provider, last.m, last.t); return arr; })),
+      relabelLast: (model) => safe(AM.events.relabelLast(provider, model, (c) => { if (AM.stats) AM.stats.relabel(provider, c.t, c.from, c.to); })),
       refresh: () => safe(AM.events.list(provider)),
     };
   };
