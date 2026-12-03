@@ -315,6 +315,16 @@ try {
     await setColours({});
     out.barColour.after = await fillColour();
   }
+  // (q) bar effects (Settings > Meter): the wrapper names the effect, the fill animates, the animation speeds up with the level, and "none" removes it all
+  if (args.barcolours) {
+    const probe = () => page.evaluate(() => { const h = document.querySelector('[data-headroom]:not(canvas):not(style)'); const w = h && h.shadowRoot && h.shadowRoot.querySelector('.wrap'); const f = w && w.querySelector('.pill .fill'); if (!f) return null; const cs = getComputedStyle(f); return { fx: w.getAttribute('data-fx'), k: w.style.getPropertyValue('--hr-k'), anim: cs.animationName, dur: cs.animationDuration }; });
+    const setFx = async (v) => { await sw.evaluate(async (v) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, barEffect: v } }); }, v); await page.waitForTimeout(700); };
+    out.barFx = { off: await probe() };
+    await setFx('rainbow'); out.barFx.rainbow = await probe();
+    await setFx('pulse'); out.barFx.pulse = await probe();
+    await setFx('nuclear'); out.barFx.nuclear = await probe();
+    await setFx('none'); out.barFx.none = await probe();
+  }
   // (e) drag the bar from the top edge to the left edge: it must stay there and the choice must be saved
   if (args.drag) {
     await page.mouse.move(800, 2); await page.mouse.down();

@@ -111,6 +111,12 @@ for (const s of scenarios) {
     const b = d.barColour || {};
     if (b.pink !== 'rgb(255, 79, 163)') fail(`${s.name}: a chosen "plenty left" colour should paint the bar: ${JSON.stringify(b)}`);
     if (!b.before || b.after !== b.before) fail(`${s.name}: removing the colour should restore the default: ${JSON.stringify(b)}`);
+    const fx = d.barFx || {};
+    if (!fx.off || fx.off.fx !== null || fx.off.anim !== 'none') fail(`${s.name}: with no effect the bar should not animate: ${JSON.stringify(fx.off)}`);
+    if (!fx.rainbow || fx.rainbow.fx !== 'rainbow' || !/hr-rainbow/.test(fx.rainbow.anim)) fail(`${s.name}: the rainbow effect should animate the fill: ${JSON.stringify(fx.rainbow)}`);
+    if (!fx.pulse || !/hr-pulse/.test(fx.pulse.anim)) fail(`${s.name}: the pulse effect should animate the fill: ${JSON.stringify(fx.pulse)}`);
+    if (!fx.nuclear || !/hr-nuke/.test(fx.nuclear.anim)) fail(`${s.name}: the nuclear effect should animate the fill: ${JSON.stringify(fx.nuclear)}`);
+    if (!fx.none || fx.none.fx !== null || fx.none.anim !== 'none') fail(`${s.name}: turning the effect off should stop it: ${JSON.stringify(fx.none)}`);
   }
   if (s.headtheme) { // a theme switched by a <style> added to <head> only: the meter follows and the strips stay cleared
     const h = d.afterHeadTheme || {};

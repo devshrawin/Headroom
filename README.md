@@ -27,6 +27,7 @@ A Chrome extension with two jobs on the AI sites you use. It shows how much of y
 
 - **Redesigned Settings and Welcome:** a sidebar with live summaries, cards that use wide screens, a preview picker for the background, and a picture-led first-run guide. Responsive from phone widths to ultrawide, light and dark.
 - **A second background, Fluid:** black until you move the cursor, then coloured smoke follows it and fades. Needs no place and no forecast.
+- **Bar effects:** Settings → Meter → Bar effect: rainbow, nuclear, pulse, scanner, heartbeat or sparkle on the bar, faster as you near a limit.
 - **Stats for nerds:** Settings → Stats for nerds shows how you use your AI sites: messages per day by site, when you are busiest, which models, and how often you hit your limits. Counted locally (numbers only, never text), exportable as CSV. Import your past Claude history once, and eat your busiest hours with the snake.
 - **Your own bar colours:** presets (pink, neon green, ocean and more) or any colour for each level, in Settings → Appearance. The Weather section is now called Appearance.
 - **A clean message box:** no pale plates, frames or strips left around it on any page colour, and text on the background switches between near-black and white by itself so it stays readable.

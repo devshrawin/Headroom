@@ -188,11 +188,13 @@ try {
       await page.locator('label.sw:has(input[data-k="weather"])').click();
       ok(await waitFor(async () => (await navText('weather')) === 'Off'), 'Weather summary should say Off');
     });
-    await check('Appearance: section name, bar colour presets, pickers, reset', async () => {
+    await check('Appearance: section name; Meter: bar colour presets, pickers, reset', async () => {
       await reset();
       await optionsAt('weather');
       eq(await page.locator('#main h1').innerText(), 'Appearance', 'section title');
       ok((await page.locator('#nav').innerText()).includes('Appearance'), 'the sidebar names the section Appearance');
+      eq(await page.locator('[data-act="colourPreset"]').count(), 0, 'the bar colours moved to the Meter page');
+      await optionsAt('meter');
       // a preset saves its four colours, marks itself pressed, and the pickers show them
       await page.locator('[data-act="colourPreset"][data-preset="neon"]').click();
       ok(await waitFor(async () => { const b = (await settings()).barColours; return b && b.ok === '#39ff14' && b.crit === '#ff7a00' && b.empty === '#ff0055'; }), 'the Neon green preset did not save');
@@ -214,6 +216,23 @@ try {
       await page.fill('#nav-q', 'neon');
       await page.waitForTimeout(300);
       ok((await page.locator('#main').innerText()).toLowerCase().includes('bar colours'), 'search for "neon" should find the bar colours');
+    });
+    await check('Meter: bar effect tiles save, show in the sidebar summary, and animate in the preview', async () => {
+      await reset();
+      await optionsAt('meter');
+      eq(await page.locator('input[name="barEffect"]').count(), 7, 'seven effect choices');
+      eq(await page.locator('input[name="barEffect"][value="none"]').isChecked(), true, 'Off is the default');
+      await page.locator('label.fx-tile:has(input[value="rainbow"])').click();
+      ok(await waitFor(async () => (await settings()).barEffect === 'rainbow'), 'rainbow not saved');
+      ok(await waitFor(async () => /Rainbow/.test(await navText('meter'))), 'the Meter summary should name the effect: ' + await navText('meter'));
+      const still = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName);
+      eq(still, 'none', 'with reduced motion the preview stays still');
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      const anim = await page.locator('.fxdemo[data-fx="rainbow"] .fill').evaluate((el) => getComputedStyle(el).animationName);
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      ok(/hr-rainbow/.test(anim), 'the rainbow preview should animate: ' + anim);
+      await page.locator('label.fx-tile:has(input[value="none"])').click();
+      ok(await waitFor(async () => (await settings()).barEffect === 'none'), 'turning it off should save');
     });
     await check('slider saves', async () => {
       await reset();
@@ -317,11 +336,11 @@ try {
     });
     await check('bar colour ranges follow the notification thresholds', async () => {
       await reset({ thresholds: [50, 75, 100] });
-      await optionsAt('weather');
+      await optionsAt('meter');
       const txt = await page.locator('main, body').first().innerText();
       ok(/under 50%/.test(txt) && /50% to 74%/.test(txt) && /75% to 99%/.test(txt), 'colour ranges should read 50 / 75 for thresholds 50,75,100: ' + txt.slice(0, 0));
       await reset();
-      await optionsAt('weather');
+      await optionsAt('meter');
       const t2 = await page.locator('main, body').first().innerText();
       ok(/under 75%/.test(t2) && /75% to 89%/.test(t2) && /90% to 99%/.test(t2), 'colour ranges should read 75 / 90 by default');
     });
@@ -335,8 +354,8 @@ try {
       await cl.fill('40'); await cr.fill('60');
       ok(await waitFor(async () => JSON.stringify((await settings()).thresholds) === '[40,60,100]'), 'thresholds [40,60,100] not saved live');
       ok(await waitFor(async () => (await navText('alerts')) === 'At 40%, 60%, 100%'), 'Notifications summary wrong: ' + await navText('alerts'));
-      // the colour card ranges follow
-      await optionsAt('weather');
+      // the colour card ranges follow (the card is on the Meter page)
+      await optionsAt('meter');
       const txt = await page.locator('main, body').first().innerText();
       ok(/under 40%/.test(txt) && /40% to 59%/.test(txt) && /60% to 99%/.test(txt), 'colour ranges did not follow 40 / 60');
       // junk is put back to the nearest valid value, never saved as extra levels

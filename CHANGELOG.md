@@ -2,6 +2,14 @@
 
 All notable changes to Headroom (called AI Meter before 1.0.0). Versions follow `manifest.json`.
 
+## 2.1.1 — 2026-12-03
+
+### Added
+- **Bar effects** (Settings → Meter → Bar effect): animations for the filled part of the bar, on every site, with a live preview of each. **Rainbow** (a smooth RGB colour flow), **Nuclear** (glowing neon green that flickers; it turns yellow-green, orange and red as the level rises), **Pulse** (breathes in brightness), **Scanner** (a light sweeps along the bar), **Heartbeat** (a double beat) and **Sparkle** (glints run along the bar). Every effect gets faster as you get closer to a limit. Rainbow and Nuclear use their own colours; the others use your bar colours. Still when your system asks for reduced motion, and off in high-contrast mode. Stored as `barEffect` (in the settings backup too). Works on bars at any edge.
+
+### Changed
+- **Bar colours moved from Appearance to Meter**, next to the new Bar effect card: everything about how the bar looks is on the Meter page now.
+
 ## 2.1.0 — 2026-12-02
 
 ### Added

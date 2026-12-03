@@ -338,11 +338,50 @@
   };
 
   // ---- settings backup (Export / Import in Settings) ----
+  // Bar effects (Settings > Meter > Bar effect): animations for the filled part of the bar. One stylesheet, used by the bar on the page (inside its
+  // shadow root) and by the previews in Settings. [data-fx] sits on the bar's wrapper; --hr-k (set from the usage level: 1 .. .45) shortens
+  // every animation as you get closer to a limit. Only opacity, brightness and background positions move, so it stays cheap.
+  AM.BAR_FX_CSS = `
+    [data-fx] .fill:not(.f-unk) { overflow: hidden; }
+    [data-fx="rainbow"] .fill:not(.f-unk) { background: linear-gradient(90deg, #ff2d55, #ff9500, #ffe600, #34e36b, #00c8ff, #6a5cff, #e040fb, #ff2d55) 0 0 / 200% 100% !important;
+      animation: hr-rainbow calc(4s * var(--hr-k, 1)) linear infinite; }
+    [data-fx="rainbow"].left .pill.edge .fill:not(.f-unk), [data-fx="rainbow"].right .pill.edge .fill:not(.f-unk) {
+      background: linear-gradient(0deg, #ff2d55, #ff9500, #ffe600, #34e36b, #00c8ff, #6a5cff, #e040fb, #ff2d55) 0 0 / 100% 200% !important; animation-name: hr-rainbow-y; }
+    [data-fx="nuclear"] .f-ok { background: #39ff14 !important; --hr-glow: #39ff14; }
+    [data-fx="nuclear"] .f-close { background: #d4ff00 !important; --hr-glow: #d4ff00; }
+    [data-fx="nuclear"] .f-crit { background: #ff6a00 !important; --hr-glow: #ff6a00; }
+    [data-fx="nuclear"] .f-empty { background: #ff1744 !important; --hr-glow: #ff1744; }
+    [data-fx="nuclear"] .fill:not(.f-unk) { box-shadow: 0 0 5px 1px var(--hr-glow, #39ff14), 0 0 14px 3px color-mix(in srgb, var(--hr-glow, #39ff14) 55%, transparent);
+      animation: hr-nuke calc(2.6s * var(--hr-k, 1)) linear infinite; }
+    [data-fx="nuclear"] .trk, [data-fx="nuclear"] .pill.edge { overflow: visible; }
+    [data-fx="nuclear"] .trk.notched { -webkit-mask-image: none !important; mask-image: none !important; } /* the notch mask would clip the glow */
+    [data-fx="pulse"] .fill:not(.f-unk) { animation: hr-pulse calc(1.9s * var(--hr-k, 1)) ease-in-out infinite; }
+    [data-fx="heartbeat"] .fill:not(.f-unk) { animation: hr-beat calc(2.4s * var(--hr-k, 1)) ease-in-out infinite; }
+    [data-fx="scanner"] .fill:not(.f-unk)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent) 0 0 / 35% 100% no-repeat;
+      animation: hr-scan calc(2.2s * var(--hr-k, 1)) ease-in-out infinite alternate; }
+    [data-fx="sparkle"] .fill:not(.f-unk)::after { content: ""; position: absolute; inset: 0;
+      background: radial-gradient(circle at 30% 35%, rgba(255,255,255,.95) 0 1px, transparent 1.7px) 0 0 / 17px 100%, radial-gradient(circle at 70% 65%, rgba(255,255,255,.9) 0 1px, transparent 1.7px) 6px 0 / 23px 100%;
+      animation: hr-spark calc(1.7s * var(--hr-k, 1)) linear infinite, hr-twinkle calc(.9s * var(--hr-k, 1)) ease-in-out infinite alternate; }
+    [data-fx="scanner"].left .pill.edge .fill:not(.f-unk)::after, [data-fx="scanner"].right .pill.edge .fill:not(.f-unk)::after {
+      background: linear-gradient(0deg, transparent, rgba(255,255,255,.8), transparent) 0 0 / 100% 35% no-repeat; animation-name: hr-scan-y; }
+    @keyframes hr-rainbow { to { background-position: 200% 0; } }
+    @keyframes hr-rainbow-y { to { background-position: 0 -200%; } }
+    @keyframes hr-nuke { 0%, 100% { filter: brightness(1.08); } 41% { filter: brightness(1); } 43% { filter: brightness(.74); } 45% { filter: brightness(1.22); } 70% { filter: brightness(1.12); } 72% { filter: brightness(.86); } }
+    @keyframes hr-pulse { 0%, 100% { opacity: .55; filter: brightness(.92); } 50% { opacity: 1; filter: brightness(1.25); } }
+    @keyframes hr-beat { 0%, 40%, 100% { filter: brightness(1); } 8%, 26% { filter: brightness(1.75); } 16% { filter: brightness(1.05); } }
+    @keyframes hr-scan { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+    @keyframes hr-scan-y { from { background-position: 0 100%; } to { background-position: 0 0%; } }
+    @keyframes hr-spark { to { background-position: 17px 0, 29px 0; } }
+    @keyframes hr-twinkle { from { opacity: .35; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { [data-fx] .fill, [data-fx] .fill::after { animation: none !important; } }
+    @media (forced-colors: active) { [data-fx] .fill, [data-fx] .fill::after { animation: none !important; box-shadow: none !important; background: Highlight !important; filter: none !important; } }
+  `;
+
   // A backup holds settings only: never usage numbers, message counts, the debug log or anything from a provider.
   AM.buildExport = (settings, version, now = new Date()) => {
     const s = AM.mergeSettings(settings);
     const keep = {};
-    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'frostedStrips', 'barColours', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
+    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'frostedStrips', 'barColours', 'barEffect', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
     return { app: 'headroom', format: 1, version: version || '', exportedAt: now.toISOString(), settings: keep };
   };
 
@@ -365,6 +404,7 @@
     if (s.weatherUnits === 'c' || s.weatherUnits === 'f') out.weatherUnits = s.weatherUnits;
     if (s.weatherStyle === 'sky' || s.weatherStyle === 'fluid') out.weatherStyle = s.weatherStyle;
     if (s.resetFormat === 'clock' || s.resetFormat === 'left') out.resetFormat = s.resetFormat;
+    if (AM.BAR_EFFECTS.includes(s.barEffect)) out.barEffect = s.barEffect;
     if (s.barColours && typeof s.barColours === 'object' && !Array.isArray(s.barColours)) out.barColours = AM.cleanBarColours(s.barColours);
     if (typeof s.weatherStrength === 'number' && isFinite(s.weatherStrength)) out.weatherStrength = Math.min(1, Math.max(0.2, s.weatherStrength));
     if (Array.isArray(s.thresholds)) {

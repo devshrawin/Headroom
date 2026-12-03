@@ -217,7 +217,7 @@
     host.setAttribute('data-headroom', '');
     root = host.attachShadow({ mode: 'open' });
     const style = el('style');
-    style.textContent = CSS;
+    style.textContent = CSS + (AM.BAR_FX_CSS || '');
     styleEl = style;
     wrap = el('div', 'wrap edge');
     appliedColours = '';
@@ -282,6 +282,15 @@
     appliedColours = sig;
     for (const k of Object.keys(BAR_VARS)) { if (c[k]) wrap.style.setProperty(BAR_VARS[k], c[k]); else wrap.style.removeProperty(BAR_VARS[k]); }
     if (c.crit) wrap.style.setProperty('--hr-crit-2', darker(c.crit, .62)); else wrap.style.removeProperty('--hr-crit-2'); // the second stripe of the "nearly out" pattern
+  }
+
+  // Bar effect (Settings > Meter > Bar effect): the wrapper says which one, and --hr-k shortens every animation as the usage level rises.
+  const FX_K = { ok: 1, close: .8, crit: .6, empty: .45 };
+  function applyBarEffect(level) {
+    if (!wrap) return;
+    const fx = AM.BAR_EFFECTS && AM.BAR_EFFECTS.includes(lastSettings.barEffect) ? lastSettings.barEffect : 'none';
+    if (fx !== 'none') wrap.setAttribute('data-fx', fx); else wrap.removeAttribute('data-fx');
+    wrap.style.setProperty('--hr-k', String(FX_K[level] || 1));
   }
 
   // The page's look ('light' | 'dark' | null when unknown), re-read on every render: sites switch themes, and the
@@ -531,6 +540,7 @@
     const top = AM.primaryMeter(meters);
     const topPct = top ? AM.pctOf(top) : null;
     const level = top ? levelOf(top, topPct) : 'unk';
+    applyBarEffect(level);
     const desc = last.problem ? AM.describeProblem(last.problem) : null;
     renderPanel(meters, now);
 

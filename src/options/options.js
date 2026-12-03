@@ -35,7 +35,7 @@ const IC = {
 const ic = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${IC[n]}"></path></svg>`;
 const PAGES = [
   { id: 'weather', label: 'Appearance', icon: 'sun', title: 'Appearance', desc: 'How Headroom looks: a living background behind your AI chat (your real weather, or a swirling fluid) and the colours of the usage bar.' },
-  { id: 'meter', label: 'Meter', icon: 'gauge', title: 'Meter', desc: 'The thin usage bar along the edge of the page.' },
+  { id: 'meter', label: 'Meter', icon: 'gauge', title: 'Meter', desc: 'The thin usage bar along the edge of the page: where it sits, its colours, its effect and the details panel.' },
   { id: 'limits', label: 'Limits', icon: 'sliders', title: 'Estimate limits', desc: 'For sites that show no usage, Headroom counts your messages against limits you set.' },
   { id: 'alerts', label: 'Notifications', icon: 'bell', title: 'Notifications', desc: 'Desktop alerts as a limit fills up and when it resets.' },
   { id: 'sites', label: 'Other AI sites', icon: 'globe', title: 'Other AI sites', desc: 'Add any AI chat site that is not built in.' },
@@ -44,7 +44,7 @@ const PAGES = [
   { id: 'stats', label: 'Stats for nerds', icon: 'nerd', title: 'Stats for nerds', desc: 'How you use your AI sites: which ones, when, and how close you get to the limits. Counted here in your browser, never any text, never sent anywhere.' },
 ];
 const INDEX = [
-  ['Show the background', 'weather'], ['Close the details panel by itself after 10 seconds', 'meter'], ['Page report: copy the layout of a page to trace a display problem', 'help'], ['Bar colours and presets: pink, neon green and more', 'weather'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
+  ['Show the background', 'weather'], ['Close the details panel by itself after 10 seconds', 'meter'], ['Page report: copy the layout of a page to trace a display problem', 'help'], ['Bar colours and presets: pink, neon green and more', 'meter'], ['Bar effect: rainbow, nuclear, pulse, scanner, heartbeat, sparkle animation', 'meter'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
   ['Frosted strips', 'weather'], ['Try a look: weather, season, time of day', 'weather'], ['Show the meter', 'meter'], ['Meter position: top, bottom, left or right', 'meter'], ['Chat length and cache details', 'meter'],
   ['Stats for nerds: usage stats, messages per day, sites, models, busiest hours', 'stats'], ['Export usage stats as CSV', 'stats'], ['Clear usage stats', 'stats'], ['Limit pressure: how often a limit reached an alert', 'stats'],
   ['Estimate limits and rules', 'limits'], ['Notification thresholds', 'alerts'], ['Desktop notifications', 'alerts'], ['Add a site', 'sites'],
@@ -152,7 +152,6 @@ async function weatherPage() {
     </div>
   </section>
   ${grid(
-    colourCard(),
     card('Your place', `
       ${row('Where the weather is for', 'Pick one of the two ways.', `<div>${placeHtml}</div>`)}
       <div class="set-row stack"><div class="set-c">
@@ -439,6 +438,19 @@ async function statsPage() {
       perSite, perModel, limitCard, tools)}`;
 }
 
+// ---------- bar effects ----------
+{ const st = document.createElement('style'); st.textContent = AM.BAR_FX_CSS || ''; document.head.append(st); } // the same animations as the bar on the page
+const FX_LIST = [['none', 'Off', 'A plain bar'], ['rainbow', 'Rainbow', 'A smooth RGB colour cycle'], ['nuclear', 'Nuclear', 'Glowing neon that flickers'], ['pulse', 'Pulse', 'Breathes in brightness'],
+  ['scanner', 'Scanner', 'A light sweeps along the bar'], ['heartbeat', 'Heartbeat', 'A double beat'], ['sparkle', 'Sparkle', 'Glints run along the bar']];
+const fxName = (id) => (FX_LIST.find((x) => x[0] === id) || FX_LIST[0])[1];
+function fxCard() {
+  const cur = AM.cleanBarColours(S.barColours);
+  const vars = AM.BAR_LEVELS.map((k) => '--hr-' + k + ':' + (cur[k] || COLOUR_DEFAULTS[k])).join(';');
+  const tiles = FX_LIST.map(([id, label, desc]) => `<label class="fx-tile"><input type="radio" name="barEffect" data-k="barEffect" value="${id}" ${S.barEffect === id ? 'checked' : ''}><span class="fx-in"><span class="fxdemo" ${id === 'none' ? '' : `data-fx="${id}"`} style="${vars}" aria-hidden="true"><i class="fill f-ok"></i></span><b>${esc(label)}</b><em>${esc(desc)}</em></span></label>`).join('');
+  return card('Bar effect', `<div class="sbody"><div class="fx-grid" role="radiogroup" aria-label="Bar effect">${tiles}</div>
+    <p class="muted fx-note">Rainbow and Nuclear paint the bar in their own colours; the others use your colours above. Every effect gets faster as you get closer to a limit, and stays still if your system asks for reduced motion. The shapes (dot, half dot, triangle, square) still show the level.</p></div>`, { icon: 'gauge', sub: 'An animation for the filled part of the bar, on every site.' });
+}
+
 // ---------- bar colours ----------
 const COLOUR_DEFAULTS = { ok: '#16794a', close: '#a85a00', crit: '#c42b2b', empty: '#7d1d3f' }; // the light-page defaults of the widget
 // (the ranges are worked out from the notification thresholds, see colourLevels())
@@ -476,6 +488,8 @@ function meterPage() {
     card('The bar', `${demo}
       ${row('Show the meter', 'Point at the bar for the percentage and when it resets, click it for the details.', sw('widget', 'On', S.widget))}
       ${row('Position', 'Which edge of the page the bar sits on. You can also drag the bar to another edge.', seg('meterStyle', [['bar-top', 'Top'], ['bar-bottom', 'Bottom'], ['bar-left', 'Left'], ['bar-right', 'Right']], S.meterStyle, 'Bar position'))}`, { icon: 'gauge', cls: 'meter-card' }),
+    colourCard(),
+    fxCard(),
     card('Details panel', `
       ${row('Close the panel by itself', 'Closes the details panel after 10 seconds without any use of it (moving the pointer over it, clicking, typing or scrolling all count as use). Turn it off to keep the panel open until you close it.', sw('panelAutoClose', 'On', S.panelAutoClose))}
       ${row('Reset time shows', 'How the bar, the panel and the alerts say when a limit frees up: the time it happens (resets at 5:23 PM) or how long is left (resets in 3h 20m).', seg('resetFormat', [['clock', 'Clock time'], ['left', 'Time left']], S.resetFormat, 'Reset time format'))}
@@ -630,7 +644,7 @@ function navStatus(id) {
   try {
     switch (id) {
       case 'weather': return !S.weather ? 'Off' : bgOf() === 'fluid' ? 'Fluid' : S.weatherPlace ? 'Weather sky · ' + String(S.weatherPlace.name || 'your place').split(',')[0] : 'Weather sky · no place yet';
-      case 'meter': return S.widget ? EDGE[S.meterStyle] || 'Top edge' : 'Off';
+      case 'meter': return S.widget ? (EDGE[S.meterStyle] || 'Top edge') + (S.barEffect && S.barEffect !== 'none' ? ' \u00B7 ' + fxName(S.barEffect) : '') : 'Off';
       case 'stats': return 'Sites, hours, models';
       case 'limits': { const n = editable().reduce((a, { id: q }) => a + (S.quotas[q] || AM.defaultQuotasFor(q, S)).length, 0); return n + ' rule' + (n === 1 ? '' : 's'); }
       case 'alerts': return S.notify ? 'At ' + S.thresholds.map((x) => x + '%').join(', ') : 'Off';

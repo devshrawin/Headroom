@@ -467,3 +467,18 @@ pre.log { margin: 0; padding: 12px; max-height: 320px; overflow: auto; backgroun
 @media (prefers-reduced-motion: reduce) { .hm-c.sn-blink::after, .hm-c.sn-pop, .hm-c.sn-party, .heat.sn-shake, .sn-over { animation: none; } }
 .fam { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-2); }
 .fam b { color: var(--text); }
+
+/* ---- Settings > Meter > Bar effect ---- */
+.fx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.fx-tile { position: relative; display: block; cursor: pointer; }
+.fx-tile input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.fx-in { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); height: 100%; }
+.fx-in b { font-size: var(--fs-md); }
+.fx-in em { font-style: normal; color: var(--text-2); font-size: 12.5px; line-height: 1.35; }
+.fx-tile:hover .fx-in { border-color: var(--line-strong); }
+.fx-tile input:checked + .fx-in { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.fx-tile input:focus-visible + .fx-in { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fxdemo { position: relative; display: block; height: 8px; margin-bottom: 6px; border-radius: 4px; background: var(--bg-muted); }
+.fxdemo .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 72%; border-radius: 4px; background: var(--hr-ok); }
+.fxdemo .f-ok { background: var(--hr-ok); }
+.fx-note { margin: 12px 0 0; }
