@@ -402,7 +402,7 @@
   AM.buildExport = (settings, version, now = new Date()) => {
     const s = AM.mergeSettings(settings);
     const keep = {};
-    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'frostedStrips', 'barColours', 'barEffect', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
+    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'bgColours', 'frostedStrips', 'barColours', 'barEffect', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
     return { app: 'headroom', format: 1, version: version || '', exportedAt: now.toISOString(), settings: keep };
   };
 
@@ -423,7 +423,8 @@
     for (const k of ['widget', 'chatStats', 'notify', 'debug', 'weather', 'frostedStrips', 'panelAutoClose']) if (typeof s[k] === 'boolean') out[k] = s[k];
     if (['bar-top', 'bar-bottom', 'bar-left', 'bar-right'].includes(s.meterStyle)) out.meterStyle = s.meterStyle;
     if (s.weatherUnits === 'c' || s.weatherUnits === 'f') out.weatherUnits = s.weatherUnits;
-    if (s.weatherStyle === 'sky' || s.weatherStyle === 'fluid') out.weatherStyle = s.weatherStyle;
+    if (AM.BG_IDS.includes(s.weatherStyle)) out.weatherStyle = s.weatherStyle;
+    if (Array.isArray(s.bgColours)) out.bgColours = AM.cleanBgColours(s.bgColours);
     if (s.resetFormat === 'clock' || s.resetFormat === 'left') out.resetFormat = s.resetFormat;
     if (AM.BAR_EFFECTS.includes(s.barEffect)) out.barEffect = s.barEffect;
     if (s.barColours && typeof s.barColours === 'object' && !Array.isArray(s.barColours)) out.barColours = AM.cleanBarColours(s.barColours);

@@ -1,4 +1,4 @@
-importScripts('core/quotas.js', 'core/common.js', 'core/stats.js', 'core/weather-data.js');
+importScripts('core/quotas.js', 'core/common.js', 'core/stats.js', 'core/whatsnew.js', 'core/weather-data.js');
 
 const AM = globalThis.Headroom;
 const COLORS = { low: '#16a34a', mid: '#d97706', high: '#dc2626', none: '#78716c' };
@@ -54,17 +54,17 @@ async function checkThresholds(entry, settings) {
 let queue = Promise.resolve();
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === 'headroom:loadWeather') {
-    // The weather sky's renderer (or, with style 'fluid', the sky plus the fluid renderer), injected into the asking frame like the
+    // The weather sky's renderer (or the sky plus the fluid renderer, or plus the 2D scenes), injected into the asking frame like the
     // rest of the content scripts. The file lists are fixed here: a page can never choose what gets injected.
     if (!sender.tab || sender.tab.id == null) { sendResponse({ ok: false, error: 'no tab' }); return; }
-    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, files: msg.style === 'fluid' ? AM.FLUID_FILES : AM.WEATHER_FILES })
+    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, files: msg.style === 'fluid' ? AM.FLUID_FILES : AM.BG_SCENES.includes(msg.style) ? AM.SCENE_FILES : AM.WEATHER_FILES })
       .then(() => sendResponse({ ok: true }))
       .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
     return true;
   }
   if (msg && msg.type === 'headroom:openSettings') {
-    // The on-page panel's gear: content scripts cannot open the options page themselves.
-    chrome.runtime.openOptionsPage().then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+    // The on-page panel's gear: content scripts cannot open the options page themselves. With a page (the "See what's new" line), Settings opens there.
+    (msg.page ? openSettingsAt(String(msg.page)) : chrome.runtime.openOptionsPage()).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
     return true;
   }
   if (msg && msg.type === 'headroom:weatherNow') {
@@ -133,6 +133,7 @@ async function syncWeatherAlarm() {
 }
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === WEATHER_ALARM) refreshWeather().catch(() => {}); });
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[AM.whatsNew.KEY]) syncNewBadge(); // the person looked: the NEW badge goes
   if (area !== 'local' || !changes.settings) return;
   const a = AM.mergeSettings(changes.settings.oldValue), b = AM.mergeSettings(changes.settings.newValue);
   const samePlace = JSON.stringify(a.weatherPlace) === JSON.stringify(b.weatherPlace);
@@ -155,13 +156,43 @@ async function syncSites() {
     if (missing.length) await chrome.scripting.registerContentScripts(missing).catch((e) => console.warn('[Headroom]', e));
   }
 }
+// Settings, opened at a page: an already open Settings tab is reused and moved there.
+async function openSettingsAt(page) {
+  const url = chrome.runtime.getURL('src/options/options.html');
+  const open = await chrome.tabs.query({ url: [url + '*'] });
+  const tab = open && open[0];
+  if (tab && tab.id != null) {
+    await chrome.tabs.update(tab.id, { url: url + '#' + page, active: true });
+    if (tab.windowId != null) await chrome.windows.update(tab.windowId, { focused: true });
+  } else await chrome.tabs.create({ url: url + '#' + page });
+}
+
+// "What's new": features added since the version a person had are pending until they have looked (see core/whatsnew.js). The toolbar icon says NEW meanwhile
+// (a tab that has a usage percentage shows that instead).
+async function syncNewBadge() {
+  try {
+    const s = await AM.whatsNew.load();
+    await chrome.action.setBadgeText({ text: s.pending.length ? 'NEW' : '' });
+    if (s.pending.length) await chrome.action.setBadgeBackgroundColor({ color: '#5b3fbf' });
+  } catch { /* a badge is a nicety */ }
+}
 chrome.runtime.onInstalled.addListener((details) => {
   syncSites().catch(() => {});
   syncWeatherAlarm().catch(() => {});
-  // First install only (not updates): show the short "how it works" page.
-  if (details && details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') }).catch(() => {});
+  if (details && details.reason === 'install') {
+    // First install only: show the short "how it works" page. A new install has nothing "new" to be told about.
+    chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') }).catch(() => {});
+    AM.whatsNew.onInstall().then(syncNewBadge).catch(() => {});
+  } else if (details && details.reason === 'update') {
+    AM.whatsNew.onUpdate(details.previousVersion).then(async (s) => {
+      await syncNewBadge();
+      // a new minor or major version gets its own tab, in the background so nothing jumps in front of what they are doing; a patch only gets the dot
+      let cur = ''; try { cur = chrome.runtime.getManifest().version; } catch {}
+      if (s.pending.length && AM.whatsNew.minorChanged(details.previousVersion, cur)) chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html') + '#new', active: false }).catch(() => {});
+    }).catch(() => {});
+  }
 });
-chrome.runtime.onStartup.addListener(() => { syncSites().catch(() => {}); syncWeatherAlarm().catch(() => {}); refreshWeather().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { syncSites().catch(() => {}); syncWeatherAlarm().catch(() => {}); refreshWeather().catch(() => {}); syncNewBadge(); });
 
 // Clicking an alert takes you to that service: focus its tab if one is open, otherwise open it.
 // Notification ids are 'headroom|<provider>|<meter>|<percent>|<time>' or 'headroom|reset|<provider>|<meter>|<time>'.

@@ -198,6 +198,33 @@ try {
     await set({ weather: false });
     out.switch.off = await look();
   }
+  // (n) 2.2 the 2D backgrounds: every choice mounts its own canvas (and only that one), keeps the page text white and the ground dark,
+  // and the colours / picture / usage level can change without a restart
+  if (args.scenes) {
+    const lab = await ctx.newPage();
+    await lab.goto('about:blank');
+    const jpeg = await lab.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 320, 200); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }); // a plain WHITE picture: the shading must still keep the ground dark
+    await sw.evaluate((b) => chrome.storage.local.set({ 'bg.image': { v: 1, data: b, w: 320, h: 200, t: 1 } }), jpeg);
+    const set = async (patch) => { await sw.evaluate(async (patch) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, ...patch } }); }, patch); await page.waitForTimeout(2800); };
+    const look = () => page.evaluate(() => ({ canvases: [...document.querySelectorAll('canvas[data-headroom]')].map((c) => c.getAttribute('data-headroom')).sort(), ink: document.documentElement.getAttribute('data-hr-ink') }));
+    const mean = async () => { // the average brightness of the empty strip at the left of the page
+      const b64 = (await page.screenshot({ clip: { x: 10, y: 70, width: 190, height: 640 } })).toString('base64');
+      return lab.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); return +(sum / (d.length / 4)).toFixed(1); }, b64);
+    };
+    out.scenes = {};
+    for (const id of ['aurora', 'stars', 'gradient', 'rain', 'snow', 'solid', 'reactive', 'image', 'time', 'fluid', 'sky']) {
+      await set({ weather: true, weatherStyle: id });
+      if (!['sky', 'time'].includes(id)) { await page.waitForSelector('canvas[data-headroom="' + id + '"]', { state: 'attached', timeout: 12000 }).catch(() => {}); await page.waitForTimeout(800); } // the first mount of a renderer waits for it to be injected
+      out.scenes[id] = { ...(await look()), mean: await mean() };
+    }
+    // a bright colour is pulled down: white picked for the solid colour still leaves a dark ground
+    await set({ weatherStyle: 'solid', bgColours: ['#ffffff', '#ffffff', '#ffffff'] });
+    out.scenes.solidWhite = { ...(await look()), mean: await mean() };
+    await set({ weatherStyle: 'gradient', bgColours: ['#ff0000', '#00ff00', '#0000ff'] });
+    out.scenes.gradientBright = { ...(await look()), mean: await mean() };
+    await set({ weather: false });
+    out.scenes.off = await look();
+  }
   // (m) 2.0 island / halo scenarios, on fixtures/islands.html (--fixture=islands), light page, clear night (white ink).
   // The extension's own state (its pin table, queue, counters) lives in the content script's isolated world: read it over CDP.
   if (fixture === 'islands') {

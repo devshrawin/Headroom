@@ -85,6 +85,11 @@
     .btn:hover { border-color: var(--hr-accent); }
     .foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .foot .btn { margin-left: auto; }
+    .wn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--hr-chip); border: 1px solid var(--hr-line); font-size: 12.5px; line-height: 1.35; }
+    .wn-t { flex: 1 1 100%; color: var(--hr-text); }
+    .wn-go { min-height: 26px; padding: 0 10px; }
+    .wn-x { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 99px; background: transparent; color: var(--hr-muted); cursor: pointer; font: inherit; }
+    .wn-x:hover { color: var(--hr-text); } .wn-x:focus-visible, .wn-go:focus-visible { outline: 2px solid var(--hr-accent); outline-offset: 2px; }
     .gear { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 999px; border: 1px solid var(--hr-edge);
       background: transparent; color: var(--hr-muted); cursor: pointer; }
     .gear:hover { color: var(--hr-accent); border-color: var(--hr-accent); }
@@ -512,6 +517,22 @@
     for (const m of meters) panel.append(limitRow(m, now));
     // One click to turn the weather background off (or back on), without a trip to Settings.
     panel.append(el('div', 'rule'));
+    const wn = AM.whatsNewState;
+    if (wn && Array.isArray(wn.pending) && wn.pending.length && !wn.panelDismissed) {
+      const note = el('div', 'wn');
+      note.setAttribute('role', 'status');
+      const tx = el('span', 'wn-t');
+      tx.append(el('b', null, 'New in Headroom: '), (wn.titles && wn.titles.length ? wn.titles.join(', ') : wn.pending.length + ' new') + '.');
+      const go = el('button', 'btn sm wn-go', "See what's new");
+      go.type = 'button';
+      go.addEventListener('click', () => { try { chrome.runtime.sendMessage({ type: 'headroom:openSettings', page: 'new' }); } catch {} });
+      const x = el('button', 'wn-x', '\u2715');
+      x.type = 'button';
+      x.title = 'Dismiss'; x.setAttribute('aria-label', "Dismiss what's new");
+      x.addEventListener('click', () => { try { AM.storage.set({ whatsnew: { ...wn, panelDismissed: true } }); } catch {} });
+      note.append(tx, go, x);
+      panel.append(note);
+    }
     const foot = el('div', 'foot');
     const gear = el('button', 'gear');
     gear.type = 'button';
@@ -528,7 +549,7 @@
       wb.addEventListener('click', () => AM.setSetting('weather', !on));
       foot.append(wb);
     }
-    else if (AM.setSetting && lastSettings.weather !== false && lastSettings.weatherStyle !== 'fluid' && !lastSettings.weatherForce) {
+    else if (AM.setSetting && lastSettings.weather !== false && (lastSettings.weatherStyle || 'sky') === 'sky' && !lastSettings.weatherForce) {
       // the weather sky is on but has no place, so it shows nothing: say so, and take the person to Settings
       const pb = el('button', 'btn place-btn', 'Choose your place');
       pb.type = 'button';

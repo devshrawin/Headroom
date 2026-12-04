@@ -1008,7 +1008,10 @@ void main(){
     // sky keeps doing everything else for it (clearing the page backdrops, the message-box plate, the text colour, the clean-up
     // when it is switched off) but draws nothing: its night palette is the dark colour the ink is decided against, so text is white.
     // If the fluid cannot start (no WebGL2/float textures), the sky simply draws as usual.
-    const fluid = opts.fluid && AM.FluidSim ? AM.FluidSim.mount({ strength: opts.strength, onLost: () => onLost() }) : null;
+    // The 2D backgrounds (scenes.js: aurora, stars, gradient, rain, snow, solid, image, usage-reactive) are handled the same way as the fluid: a
+    // canvas above this one, and this sky only decides the ink. `fluid` below means "an overlay draws the picture".
+    const fluid = opts.fluid && AM.FluidSim ? AM.FluidSim.mount({ strength: opts.strength, onLost: () => onLost() })
+      : opts.scene && AM.Scenes ? AM.Scenes.mount({ kind: opts.scene, strength: opts.strength, ...(opts.sceneEnv || {}), onLost: () => onLost() }) : null;
 
     const reduceMq = win.matchMedia('(prefers-reduced-motion: reduce)');
     let W = 0, H = 0, raf = 0, last = 0, lost = false;
@@ -1298,6 +1301,7 @@ void main(){
         if (ext) { try { ext.loseContext(); } catch {} }
       },
       canvas,
+      scene: fluid && fluid.set ? fluid : null, // the 2D overlay, so colours, the usage level and the image can change without starting over
     };
     win.addEventListener('resize', onResizeScan);
     // capture: scroll events do not bubble, and the conversation scrolls inside its own container, not the window

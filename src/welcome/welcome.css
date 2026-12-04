@@ -211,3 +211,14 @@ h2 { margin: 0 0 6px; font-size: clamp(24px, 1vw + 18px, 36px); line-height: 1.1
 @media (prefers-color-scheme: dark) { .pill.warn { background: #3a2c0c; color: #ffd27a; } .pill.ok { background: #12301f; color: #7fe3ae; } }
 .done-warn { padding: 10px 14px; border-radius: 12px; background: #fff1d6; color: #7a4a00 !important; font-size: 16px !important; }
 @media (prefers-color-scheme: dark) { .done-warn { background: #3a2c0c; color: #ffd27a !important; } }
+
+/* step 4: a gallery of live background previews */
+.choose.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.opt.tile { padding: 8px 8px 12px; gap: 3px; align-content: start; }
+.opt.tile canvas, .opt.tile .t-pic { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 9px; margin-bottom: 6px; background: #08070f; }
+.opt.tile b { font-size: 15px; padding: 0 4px; }
+.opt.tile span { font-size: 13.5px; padding: 0 4px; line-height: 1.35; }
+.t-sky { background: linear-gradient(180deg, #3f8fe0 0%, #86c1f3 60%, #dcecfb 100%) !important; }
+.t-fluid { background: radial-gradient(circle at 25% 30%, #ff3d9a 0, rgba(255,61,154,0) 45%), radial-gradient(circle at 70% 40%, #29d8e6 0, rgba(41,216,230,0) 45%), radial-gradient(circle at 45% 90%, #7b5cff 0, rgba(123,92,255,0) 50%), #08070f !important; }
+.t-off { background: repeating-linear-gradient(45deg, #1b1b22 0 8px, #22222b 8px 16px) !important; }
+.more-bg { margin: 10px 0 0; font-size: 14.5px; color: var(--muted); }

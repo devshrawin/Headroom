@@ -107,6 +107,7 @@
     const meters = current();
     const shown = AM.problemToShow(problem, meters);
     AM.widget.update(adapter.name, meters, settings, settings.chatStats ? chat : null, shown);
+    if (sky && sky.scene && skyStyle === 'reactive') sky.scene.set({ level: worstLevel() }); // the usage-reactive background follows the fullest meter
     const msg = { type: 'headroom:usage', provider: adapter.id, name: adapter.name, meters, problem: shown };
     const sig = JSON.stringify([meters, shown && shown.kind, shown && shown.text]);
     // still re-sent every 5 minutes, so the badge and "updated" time stay fresh
@@ -119,14 +120,16 @@
   // the data is fetched by the background script and kept in storage ('weather.data'), so tabs never fetch anything.
   AM.loadWeather = (style) => new Promise((resolve, reject) => {
     try {
-      chrome.runtime.sendMessage({ type: 'headroom:loadWeather', style: style === 'fluid' ? 'fluid' : 'sky' }, (r) => {
+      chrome.runtime.sendMessage({ type: 'headroom:loadWeather', style: AM.BG_IDS.includes(style) ? style : 'sky' }, (r) => {
         if (chrome.runtime.lastError || !r || !r.ok) reject(new Error((r && r.error) || 'could not load the weather'));
         else resolve();
       });
     } catch (e) { reject(e); }
   });
   let sky = null;
-  let skyFluid = false; // which look the mounted sky has
+  let skyStyle = null; // which background the mounted one is (a settings weatherStyle value)
+  let bgImage = null; // the picture for the 'image' background (an ImageBitmap), decoded from storage
+  let bgImageSrc = null; // the stored value it was decoded from
   let skyToken = 0;
   // An orphaned copy (the extension was reloaded or updated) must hand the page back: no sky left running with nobody to turn it off.
   (AM.onShutdown = AM.onShutdown || []).push(() => { skyToken++; if (sky) { try { sky.destroy(); } catch {} sky = null; } });
@@ -142,12 +145,29 @@
       (AM.onShutdown = AM.onShutdown || []).push(() => { try { mq.removeEventListener('change', back); } catch {} });
     }
   } catch {}
+  // What the 2D backgrounds need besides the strength: the Gradient's colours, how full the fullest meter is, and the picture.
+  const worstLevel = () => { let m = 0; for (const x of current()) if (typeof x.pct === 'number' && x.pct > m) m = x.pct; return Math.min(1, m / 100); };
+  const sceneEnv = () => ({ colours: settings.bgColours, level: worstLevel(), image: bgImage });
+  // the stored picture (base64 JPEG): decoded once per change, then handed to the background
+  const loadBgImage = async () => {
+    let got = null;
+    try { got = (await AM.storage.get('bg.image'))['bg.image'] || null; } catch {}
+    const src = got && typeof got.data === 'string' ? got.data : null;
+    if (src === bgImageSrc) return;
+    bgImageSrc = src;
+    try { if (bgImage && bgImage.close) bgImage.close(); } catch {}
+    bgImage = null;
+    if (src && AM.Scenes) { try { bgImage = await AM.Scenes.decodeImage(src); } catch { bgImage = null; } }
+    if (sky && sky.scene && skyStyle === 'image') sky.scene.set({ image: bgImage });
+  };
   const applyWeather = async () => {
     const token = ++skyToken;
-    // The fluid background needs no place and no forecast; the weather sky does.
-    const fluid = settings.weatherStyle === 'fluid';
-    const show = adapter && settings.weather && (fluid || (settings.weatherPlace && (weatherData || settings.weatherForce)));
-    if (sky && skyFluid !== fluid) { sky.destroy(); sky = null; } // the other look was chosen: start over
+    // Only the real weather sky needs a place and a forecast; every other background (and the sky that just follows the clock) needs neither.
+    const style = AM.BG_IDS.includes(settings.weatherStyle) ? settings.weatherStyle : 'sky';
+    const fluid = style === 'fluid';
+    const scene = AM.BG_SCENES.includes(style) ? style : null;
+    const show = adapter && settings.weather && (style !== 'sky' || (settings.weatherPlace && (weatherData || settings.weatherForce)));
+    if (sky && skyStyle !== style) { sky.destroy(); sky = null; } // another background was chosen: start over
     if (!show) {
       if (sky) { sky.destroy(); sky = null; }
       return;
@@ -166,13 +186,16 @@
       return;
     }
     try {
-      if (!AM.WeatherSky || (fluid && !AM.FluidSim)) await AM.loadWeather(fluid ? 'fluid' : 'sky');
+      if (!AM.WeatherSky || (fluid && !AM.FluidSim) || (scene && !AM.Scenes)) await AM.loadWeather(style);
       if (token !== skyToken || !AM.WeatherSky) return;
+      if (scene === 'image') { await loadBgImage(); if (token !== skyToken) return; }
       if (!sky) {
         sky = AM.WeatherSky.mount({
           strength: settings.weatherStrength,
           frost: settings.frostedStrips,
           fluid,
+          scene,
+          sceneEnv: scene ? sceneEnv() : null,
           // The renderer has destroyed itself after a lost graphics context: try again, at most 3 times per page load.
           onLost: () => {
             sky = null;
@@ -183,9 +206,11 @@
           onDisabled: () => { sky = null; },
         });
         if (!sky) return;
-        skyFluid = fluid;
-      } else { sky.setStrength(settings.weatherStrength); if (sky.setFrost) sky.setFrost(settings.frostedStrips); }
-      sky.setState(fluid ? {} : AM.WEATHER.skyState(weatherData, Date.now(), settings.weatherForce));
+        skyStyle = style;
+      } else { sky.setStrength(settings.weatherStrength); if (sky.setFrost) sky.setFrost(settings.frostedStrips); if (scene && sky.scene) sky.scene.set(sceneEnv()); }
+      if (fluid || scene) sky.setState({});
+      else if (style === 'time') { const st = AM.WEATHER.skyState(settings.weatherPlace ? weatherData : null, Date.now(), { weather: 'clear' }); st.live = true; st.windX = 0; st.windY = 0; sky.setState(st); } // the clock, clear weather
+      else sky.setState(AM.WEATHER.skyState(weatherData, Date.now(), settings.weatherForce));
     } catch (e) { console.warn('[Headroom] weather', e); }
   };
 
@@ -308,6 +333,8 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !adapter) return;
     if (changes['weather.data']) { weatherData = changes['weather.data'].newValue || null; applyWeather(); }
+    if (changes['bg.image']) { loadBgImage(); } // a new picture (or none) for the Your image background
+    if (changes.whatsnew) { AM.whatsNewState = changes.whatsnew.newValue || null; publish(); } // the "What's new" line in the details panel
     if (!changes.settings) return;
     const prev = settings;
     settings = AM.mergeSettings(changes.settings.newValue);
@@ -315,7 +342,7 @@
     const changed = (k) => JSON.stringify(settings[k]) !== JSON.stringify(prev[k]);
     // Only the weather keys restart the sky, and only limit rules or sites call the provider again. Before, every change
     // (dragging the bar, moving the strength slider) re-fetched usage and the whole open chat in every AI tab.
-    if (['weather', 'weatherPlace', 'weatherStrength', 'weatherForce', 'weatherStyle', 'frostedStrips'].some(changed)) applyWeather();
+    if (['weather', 'weatherPlace', 'weatherStrength', 'weatherForce', 'weatherStyle', 'bgColours', 'frostedStrips'].some(changed)) applyWeather();
     if (['quotas', 'customSites'].some(changed)) refreshAdapter();
     publish();
   });
@@ -337,6 +364,7 @@
       pending.splice(0).forEach(handle);
       publish();
       checkHook();
+      AM.storage.get('whatsnew').then((r) => { AM.whatsNewState = (r && r.whatsnew) || null; publish(); }, () => {});
       AM.storage.get('weather.data').then((r) => { weatherData = (r && r['weather.data']) || null; applyWeather(); }, () => applyWeather());
     });
 })();

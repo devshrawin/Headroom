@@ -20,7 +20,7 @@ const onlyF = process.argv.includes('--functional-only');
 const onlyM = process.argv.includes('--matrix-only');
 const WIDTHS = quick ? [360, 1280, 2560] : [360, 768, 1280, 1440, 1920, 2560];
 const SCHEMES = ['light', 'dark'];
-const PAGES = ['weather', 'meter', 'stats', 'limits', 'alerts', 'sites', 'data', 'help'];
+const PAGES = ['weather', 'meter', 'stats', 'limits', 'alerts', 'sites', 'data', 'help', 'new'];
 const AXE = path.join(here, 'node_modules', 'axe-core', 'axe.min.js');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 
@@ -28,6 +28,13 @@ const results = { matrix: { loads: 0, failures: [], warnings: [] }, functional: 
 const fail = (where, msg) => results.matrix.failures.push({ where, msg });
 
 const PLACE = { name: 'Kochi, India', lat: 9.93, lon: 76.27 };
+const TINY_JPEG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+// a real PNG for the picture upload test (an uncompressed-looking gradient, built here so no file has to be kept)
+import zlib from 'node:zlib';
+const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const pngChunk = (type, data) => { const t = Buffer.from(type), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
+const makePng = (w, h) => { const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1); raw[o] = 0; raw[o + 1 + x * 3] = (x * 255 / w) | 0; raw[o + 2 + x * 3] = (y * 255 / h) | 0; raw[o + 3 + x * 3] = 120; } const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]); };
 const XSS_PLACE = { name: '<img id="xss1" src=x onerror="window.__xss=1">Kochi', lat: 9.93, lon: 76.27 };
 
 const user = fs.mkdtempSync(path.join(os.tmpdir(), 'hr-pages-'));
@@ -91,13 +98,14 @@ try {
       // a populated usage history, so the Stats page is scanned with its charts, heatmap and tables (not only its empty state)
       'stats.v1': (() => { const pad = (n) => (n < 10 ? '0' : '') + n, now = Date.now(), days = {}; for (let i = 0; i < 60; i++) { const d = new Date(now - i * 86400e3); if (i % 5 === 4) continue; days[d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())] = { claude: { n: 4, h: Object.assign(new Array(24).fill(0), { 9: 2, 15: 2 }), m: { opus: 3, sonnet: 1 } }, 'site:chat.example.com': { n: 1, h: Object.assign(new Array(24).fill(0), { 22: 1 }), m: { default: 1 } } }; } return { v: 1, since: now - 60 * 86400e3, seeded: true, days, hits: [{ t: now - 7200e3, p: 'claude', l: 'Weekly', v: 90 }, { t: now - 90000e3, p: 'claude', l: 'Weekly', v: 75 }] }; })(),
     });
-    const targets = [...PAGES.map((p) => ({ name: p, rel: 'options/options.html#' + p })), { name: 'weather(fluid)', rel: 'options/options.html#weather', fluid: true }, { name: 'welcome', rel: 'welcome/welcome.html' }];
+    const targets = [...PAGES.map((p) => ({ name: p, rel: 'options/options.html#' + p })), { name: 'weather(fluid)', rel: 'options/options.html#weather', style: 'fluid' }, { name: 'weather(gradient)', rel: 'options/options.html#weather', style: 'gradient' }, { name: 'weather(image)', rel: 'options/options.html#weather', style: 'image' }, { name: 'weather(reactive)', rel: 'options/options.html#weather', style: 'reactive' }, { name: 'welcome', rel: 'welcome/welcome.html' }];
     const warnSeen = new Map();
     for (const scheme of SCHEMES) for (const w of WIDTHS) for (const t of targets) {
       const where = `${t.name} @${w} ${scheme}`;
       errs.length = 0;
       const cur = await settings();
-      if (!!t.fluid !== (cur.weatherStyle === 'fluid')) await setStore({ settings: { ...cur, weatherPlace: PLACE, customSites: cur.customSites, weatherStyle: t.fluid ? 'fluid' : 'sky' } });
+      if ((t.style || 'sky') !== cur.weatherStyle) await setStore({ settings: { ...cur, weatherPlace: PLACE, customSites: cur.customSites, weatherStyle: t.style || 'sky' } });
+      await setStore({ whatsnew: { v: 1, seen: {}, pending: ['backgrounds', 'whats-new', 'bar-colours', 'bar-effects', 'stats'], titles: ['Nine new backgrounds', "A What's new page"], panelDismissed: false }, 'bg.image': { v: 1, data: TINY_JPEG, w: 1, h: 1, t: 1 } }); // tags and the page get scanned too
       try {
         await open(t.rel, w, scheme);
         results.matrix.loads++;
@@ -174,12 +182,12 @@ try {
       const skyCards = page.locator('[data-sky-only]');
       eq(await skyCards.count(), 3, 'sky-only card count');
       for (let i = 0; i < 3; i++) ok(await skyCards.nth(i).isVisible(), 'sky-only card should be visible with Sky');
-      ok(!(await page.locator('[data-fluid-only]').isVisible()), 'the Fluid note should be hidden with Sky');
+      ok(!(await page.locator('[data-for~="fluid"]').isVisible()), 'the About-this-background note should be hidden with Sky');
       eq(await navText('weather'), 'Weather sky · Kochi', 'Weather summary (sky)');
       await page.locator('label.bgopt:has(input[value="fluid"])').click();
       ok(await waitFor(async () => (await settings()).weatherStyle === 'fluid'), 'weatherStyle fluid not saved');
       for (let i = 0; i < 3; i++) ok(!(await skyCards.nth(i).isVisible()), 'sky-only card should be hidden with Fluid');
-      ok(await page.locator('[data-fluid-only]').isVisible(), 'the Fluid note should show with Fluid');
+      ok(await page.locator('[data-for~="fluid"]').isVisible(), 'the About-this-background note should show with Fluid');
       ok(await waitFor(async () => (await navText('weather')) === 'Fluid'), `Weather summary should say Fluid, says "${await navText('weather')}"`);
       eq(await page.locator('.wx').getAttribute('data-bg'), 'fluid', 'data-bg');
       await page.reload(); await page.waitForSelector('.wx');
@@ -189,6 +197,82 @@ try {
       for (let i = 0; i < 3; i++) ok(await skyCards.nth(i).isVisible(), 'sky-only card should be visible again');
       await page.locator('label.sw:has(input[data-k="weather"])').click();
       ok(await waitFor(async () => (await navText('weather')) === 'Off'), 'Weather summary should say Off');
+    });
+    await check('Backgrounds gallery: every choice saves, shows its own cards, has a live preview; colours, picture and the usage demo work', async () => {
+      await page.goto('about:blank'); // the page left open by the last check must not write over the reset
+      await reset({ weatherStyle: 'sky' });
+      await optionsAt('weather');
+      const styles = await page.evaluate(() => [...globalThis.Headroom.BG_IDS]);
+      const want = ['sky', 'time', 'aurora', 'stars', 'gradient', 'rain', 'snow', 'fluid', 'reactive', 'solid', 'image'];
+      eq(styles, want, 'the background list');
+      eq(await page.locator('label.bgopt').count(), want.length, 'tiles');
+      // a live preview on every tile that is not a CSS picture
+      eq(await page.locator('.th-live canvas[data-scene]').count(), want.length - 2, 'preview canvases');
+      for (const id of want) {
+        await page.locator(`label.bgopt:has(input[value="${id}"])`).click();
+        ok(await waitFor(async () => (await settings()).weatherStyle === id), id + ' not saved');
+        eq(await page.locator('.wx').getAttribute('data-bg'), id, 'data-bg ' + id);
+        const shown = await page.locator('[data-for]:visible').count();
+        const expect = { sky: 0, gradient: 2, solid: 2, image: 2, reactive: 2 }[id] ?? 1;
+        eq(shown, expect, 'cards shown for ' + id);
+        if (id !== 'sky') eq(await page.locator('[data-sky-only]:visible').count(), 0, 'sky-only cards hidden for ' + id);
+        ok(await waitFor(async () => (await navText('weather')) === (id === 'sky' ? 'Weather sky · Kochi' : await page.locator(`label.bgopt:has(input[value="${id}"]) .bg-name`).innerText())), 'summary for ' + id + ', says ' + (await navText('weather')));
+      }
+      // the previews really paint
+      await page.waitForTimeout(300);
+      const blank = await page.evaluate(() => [...document.querySelectorAll('.th-live canvas[data-scene]')].filter((c) => { try { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 12) return false; return true; } catch { return true; } }).map((c) => c.dataset.scene));
+      eq(blank, ['image'].filter((x) => blank.includes(x)), 'canvases that painted nothing (only the empty Your image may be dark)');
+      // colours: a preset, then one colour by hand
+      await page.locator('label.bgopt:has(input[value="gradient"])').click();
+      await page.locator('[data-act="bgPreset"][data-preset="ember"]').click();
+      ok(await waitFor(async () => JSON.stringify((await settings()).bgColours) === JSON.stringify(['#8c2a2a', '#b4531a', '#5b1f6b'])), 'preset colours not saved');
+      await page.locator('#bgc-1').fill('#123456');
+      ok(await waitFor(async () => (await settings()).bgColours[1] === '#123456'), 'a colour picked by hand is saved');
+      // a picture: chosen from a file, kept, used, removed
+      await page.locator('label.bgopt:has(input[value="image"])').click();
+      const png = makePng(64, 40);
+      await page.locator('#bg-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png });
+      ok(await waitFor(async () => !!(await getStore('bg.image'))['bg.image']?.data), 'the picture is stored');
+      ok(await waitFor(async () => (await settings()).weatherStyle === 'image'), 'and chosen');
+      await page.waitForSelector('.bg-prev');
+      await page.locator('[data-act="bgImageRemove"]').click();
+      ok(await waitFor(async () => !(await getStore('bg.image'))['bg.image']), 'the picture is removed');
+      ok(await waitFor(async () => (await settings()).weatherStyle === 'gradient'), 'and the background falls back to the gradient');
+      // an image file that is not an image is refused
+      await page.locator('label.bgopt:has(input[value="image"])').click();
+      await page.locator('#bg-file').setInputFiles({ name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+      ok(await waitFor(async () => /not a picture/i.test(await page.locator('#bg-msg').innerText())), 'a text file is refused');
+      // the usage demo
+      await page.locator('label.bgopt:has(input[value="reactive"])').click();
+      await page.locator('#react-level').fill('88');
+      eq(await page.locator('#react-v').innerText(), '88%', 'demo label');
+    });
+    await check("What's new: dot and tags show after an update, the page lists the releases, Open jumps and highlights, seen things clear", async () => {
+      await page.goto('about:blank');
+      await reset();
+      await setStore({ whatsnew: { v: 1, seen: {}, pending: ['backgrounds', 'bar-colours', 'bar-effects'], titles: ['Nine new backgrounds'], panelDismissed: false } });
+      await optionsAt('meter');
+      ok(await page.locator('#nav .new-pill').count() > 0, 'a dot or pill in the sidebar');
+      ok(await page.locator('#nav a[href="#new"]').count() === 1, "What's new is in the sidebar");
+      ok(/[0-9] new/.test(await navText('new')), 'sidebar summary says how many are new, says ' + (await navText('new')));
+      ok(await page.locator('#main .new-pill').count() >= 2, 'New tags on the Bar colours and Bar effect cards');
+      // looking at Meter marks its things seen: the next visit has no tags there
+      await page.waitForTimeout(400);
+      eq((await getStore('whatsnew')).whatsnew.pending, ['backgrounds'], 'only the Appearance one is left');
+      await optionsAt('new');
+      ok(await page.locator('#main .card').count() >= 2, 'a card per release');
+      const open = page.locator('[data-act="newGo"][data-id="backgrounds"]');
+      ok(await open.count() === 1, 'an Open button for the backgrounds');
+      await open.click();
+      await page.waitForSelector('.wx');
+      ok(await waitFor(async () => (await page.locator('.hl').count()) >= 1), 'the target is highlighted');
+      ok(await waitFor(async () => (await getStore('whatsnew')).whatsnew.pending.length === 0), 'seen after Open');
+      eq(await navText('new'), 'Everything seen', 'summary after');
+      // mark all
+      await setStore({ whatsnew: { v: 1, seen: {}, pending: ['stats', 'snake'], titles: ['x'], panelDismissed: false } });
+      await optionsAt('new');
+      await page.locator('[data-act="newAllSeen"]').click();
+      ok(await waitFor(async () => (await getStore('whatsnew')).whatsnew.pending.length === 0), 'mark all as seen');
     });
     await check('Appearance: section name; Meter: bar colour presets, pickers, reset', async () => {
       await reset();

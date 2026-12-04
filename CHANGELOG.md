@@ -2,6 +2,17 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
+## 2.2.0 — 2026-12-04
+
+### Added
+- **Nine new backgrounds**, eleven in all, in **Settings → Appearance**: **Time of day** (the sky following only your computer's clock: no place, no network), **Aurora**, **Starfield**, **Gradient** (three colours you pick, with presets), **Rain**, **Snow**, **Solid colour**, **Your image** (a picture from your computer, kept there only) and **Usage-reactive** (calm blue while you have plenty left, amber when you are close, red at the limit; faster the closer you get; follows your fullest meter; it only breathes slowly at the limit, never flashes). Setting `weatherStyle` takes any of them (the settings backup too, with the gradient colours as `bgColours`; the picture is not part of a backup).
+- **A gallery with live previews.** The background choice is now a gallery in four groups (Live, Calm, Smart, Yours), every tile a small live preview that only animates while it is on screen and is still under reduced motion. Cards for the colours (Gradient, Solid colour), the picture (Your image) and a **Try it** slider (Usage-reactive) appear for the background you pick. The first-run guide's step 4 shows the same live previews.
+- **A way for new features to tell people they are there.** After an update: a **What's new** page in Settings (a card per release, an **Open** button on each feature that jumps to it and highlights it), a dot on the sidebar entries that have something new and **New** tags on the cards, one dismissible line in the on-page details panel, and **NEW** on the toolbar icon, until you have looked. A new major or minor version also opens the What's new page in a background tab (never a patch, and it never takes focus). A fresh install shows none of it. To add a feature to it, add one entry to `src/core/whatsnew.js`.
+
+### Changed
+- Every 2D background is kept dark on purpose (colours are pulled down to a ceiling, a picture is shaded), so the page text stays white and readable whatever you pick. **Sky strength** and **Frosted strips** apply to all of them.
+- The on-page **Choose your place** button now only shows for the Weather sky (the only one that needs a place).
+
 ## 2.1.1 — 2026-12-03
 
 ### Added
