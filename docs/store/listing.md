@@ -16,7 +16,7 @@ Everything below is written to paste into the Chrome Web Store developer dashboa
 
 ## Short description (max 132 characters)
 
-> See your AI usage limit as a thin bar on the chat sites you use, with the live weather as a sky behind the chat.
+> See your AI usage limit as a thin bar on the chat sites you use, with a live background behind the chat.
 
 (about 110 characters. This is also the `description` in `manifest.json`. No product names on purpose: the Web Store rejects lists of brand names as keyword stuffing.)
 
@@ -24,11 +24,11 @@ Everything below is written to paste into the Chrome Web Store developer dashboa
 
 No lists of product or company names (the store rejected version 1.2.6 for that). Plain text, paste as is.
 
-> Headroom does two things on the AI chat sites you use: it shows how much of your usage limit is left, and it puts the real weather behind your chat.
+> Headroom does two things on the AI chat sites you use: it shows how much of your usage limit is left, and it puts a live background behind your chat, the real weather if you like.
 >
 > Your limit, as a thin bar. A slim bar runs along the edge of the page and fills as you use your limit. Drag it to the top, bottom, left or right edge, wherever it bothers you least. Point at it for the percentage and when it resets, click it for the details. Shapes as well as colours show the level, so it reads without colour.
 >
-> The real weather, behind your chat. Choose where you are (use your location, or type a city) and the page gets a living sky that follows the real weather and the real hour: sun, moon and stars, moving clouds, rain, snow, fog, lightning and falling leaves in autumn. It never blocks the page or your clicks, you can turn it off with one click, and you can lower its strength if text is hard to read.
+> The real weather, behind your chat. Choose where you are (use your location, or type a city) and the page gets a living sky that follows the real weather and the real hour: sun, moon and stars, moving clouds, rain, snow, fog, lightning and falling leaves in autumn. It never blocks the page or your clicks, you can turn it off with one click, and you can lower its strength if text is hard to read.
 >
 > A background that fits your mood. Choose from fourteen, each with a live preview in Settings: the real weather where you are, the time of day, an aurora, a starfield, a drifting gradient in colours you pick, rain, snow, a swirling fluid that follows your cursor (dark, light, or black and white only), a solid colour or your own picture, and one that turns from calm blue to amber to red as you near your limit. Text on top stays readable on every one, and a single click turns it off.
 >
@@ -52,7 +52,7 @@ No lists of product or company names (the store rejected version 1.2.6 for that)
 
 ## Single-purpose statement
 
-> Headroom makes the AI chat websites you use more informative at a glance. It shows how much of your usage limit remains (a bar along the page edge, a toolbar badge, and optional threshold notifications), and it shows the real weather for a place you choose as a background sky on those same sites (or, if you prefer, a dark fluid animation that follows your cursor).
+> Headroom makes the AI chat websites you use more informative at a glance. It shows how much of your usage limit remains (a bar along the page edge, a toolbar badge, and optional threshold notifications), and it shows an optional live background on those same sites (the real weather for a place you choose, or one of a dozen others that need no place, such as an aurora, a gradient or a fluid animation that follows your cursor).
 
 ## Permission justifications
 

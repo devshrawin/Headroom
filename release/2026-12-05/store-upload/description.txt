@@ -1,0 +1,25 @@
+Headroom does two things on the AI chat sites you use: it shows how much of your usage limit is left, and it puts a live background behind your chat, the real weather if you like.
+
+Your limit, as a thin bar. A slim bar runs along the edge of the page and fills as you use your limit. Drag it to the top, bottom, left or right edge, wherever it bothers you least. Point at it for the percentage and when it resets, click it for the details. Shapes as well as colours show the level, so it reads without colour.
+
+The real weather, behind your chat. Choose where you are (use your location, or type a city) and the page gets a living sky that follows the real weather and the real hour: sun, moon and stars, moving clouds, rain, snow, fog, lightning and falling leaves in autumn. It never blocks the page or your clicks, you can turn it off with one click, and you can lower its strength if text is hard to read.
+
+A background that fits your mood. Choose from fourteen, each with a live preview in Settings: the real weather where you are, the time of day, an aurora, a starfield, a drifting gradient in colours you pick, rain, snow, a swirling fluid that follows your cursor (dark, light, or black and white only), a solid colour or your own picture, and one that turns from calm blue to amber to red as you near your limit. Text on top stays readable on every one, and a single click turns it off.
+
+Real numbers where the site provides them. Where a site shows your usage, Headroom reads those figures from your own logged-in tab. Where it does not, Headroom counts your messages against limits you set yourself.
+
+It works on the most popular AI chat sites, and you can add any other site in Settings. Headroom asks permission for that one site only.
+
+Also included
+• Toolbar badge with the current percentage
+• Optional desktop notifications at 75, 90 and 100 percent, and when a limit resets
+• Chat length and a rough cost for your next message, where the site allows it
+• A clear message when usage cannot be read, with a one-click copy of the debug details
+• A short first-run guide
+• Export and import of your settings, so custom limits are never lost
+• Keyboard support: Tab to the bar, Enter to open it
+
+Private by design
+Everything stays on your machine. There is no server of ours, no account and no analytics. Usage requests go from your own logged-in tab to the site's own servers, exactly as its settings page would send them. Message text is never stored. The one other request is for the weather, only if you turn it on: the rounded coordinates of the place you choose (about 1 km) go to the free Open-Meteo weather service to ask for the forecast. If you type a city name to choose the place, that name goes to the free Open-Meteo geocoding service to find it. See the privacy policy for the details.
+
+Headroom is an independent project and is not affiliated with, endorsed by or sponsored by any of the AI services it works with. All product names belong to their owners.

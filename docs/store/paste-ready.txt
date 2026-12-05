@@ -3,7 +3,7 @@ HEADROOM: STORE DASHBOARD, PASTE-READY
 Title: comes from the package (manifest name "Headroom"), nothing to type
 
 Summary (from package, already filled):
-See your AI usage limit as a thin bar on the chat sites you use, with the live weather as a sky behind the chat.
+See your AI usage limit as a thin bar on the chat sites you use, with a live background behind the chat.
 
 Category: Productivity
 Language: English
@@ -20,12 +20,12 @@ Images (docs/store/assets/):
   Marquee 1400x560 (optional): marquee-1400x560.png
 
 Privacy tab, single purpose:
-Headroom makes the AI chat websites you use more informative at a glance. It shows how much of your usage limit remains (a bar along the page edge, a toolbar badge, and optional threshold notifications), and it shows the real weather for a place you choose as a background sky on those same sites (or, if you prefer, a dark fluid animation that follows your cursor).
+Headroom makes the AI chat websites you use more informative at a glance. It shows how much of your usage limit remains (a bar along the page edge, a toolbar badge, and optional threshold notifications), and it shows an optional live background on those same sites (the real weather for a place you choose, or one of a dozen others that need no place, such as an aurora, a gradient or a fluid animation that follows your cursor).
 
 Privacy policy URL: https://github.com/devshrawin/Headroom/blob/main/docs/privacy.md
 
 === DESCRIPTION (paste everything below this line) ===
-Headroom does two things on the AI chat sites you use: it shows how much of your usage limit is left, and it puts the real weather behind your chat.
+Headroom does two things on the AI chat sites you use: it shows how much of your usage limit is left, and it puts a live background behind your chat, the real weather if you like.
 
 Your limit, as a thin bar. A slim bar runs along the edge of the page and fills as you use your limit. Drag it to the top, bottom, left or right edge, wherever it bothers you least. Point at it for the percentage and when it resets, click it for the details. Shapes as well as colours show the level, so it reads without colour.
 
