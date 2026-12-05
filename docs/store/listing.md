@@ -30,7 +30,7 @@ No lists of product or company names (the store rejected version 1.2.6 for that)
 >
 > The real weather, behind your chat. Choose where you are (use your location, or type a city) and the page gets a living sky that follows the real weather and the real hour: sun, moon and stars, moving clouds, rain, snow, fog, lightning and falling leaves in autumn. It never blocks the page or your clicks, you can turn it off with one click, and you can lower its strength if text is hard to read.
 >
-> A background that fits your mood. Choose from eleven, each with a live preview in Settings: the real weather where you are, the time of day, an aurora, a starfield, a drifting gradient in colours you pick, rain, snow, a swirling fluid that follows your cursor, a solid colour or your own picture, and one that turns from calm blue to amber to red as you near your limit. Text on top stays readable on every one, and a single click turns it off.
+> A background that fits your mood. Choose from fourteen, each with a live preview in Settings: the real weather where you are, the time of day, an aurora, a starfield, a drifting gradient in colours you pick, rain, snow, a swirling fluid that follows your cursor (dark, light, or black and white only), a solid colour or your own picture, and one that turns from calm blue to amber to red as you near your limit. Text on top stays readable on every one, and a single click turns it off.
 >
 > Real numbers where the site provides them. Where a site shows your usage, Headroom reads those figures from your own logged-in tab. Where it does not, Headroom counts your messages against limits you set yourself.
 >
