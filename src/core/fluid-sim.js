@@ -81,7 +81,7 @@
 
   // The four display variants (plain / bloom / shading / bloom + shading) of the original, built from one template. Shading
   // lights the dye like a bumpy surface; bloom adds the blurred bright parts back on top.
-  const displayFrag = (shading, bloom) => `
+  const displayFrag = (shading, bloom, light) => `
     precision highp float;
     precision highp sampler2D;
 
@@ -116,9 +116,17 @@
       // A background, not a light show: the page's text is white on top of this, so the brightness is capped where text stays
       // readable (encoded luminance .42 is about 5:1 against white). Scaling keeps the hue.
       float lum = dot(C, vec3(0.2126, 0.7152, 0.0722));
+      ${light ? `
+      // Light mode: the smoke is a soft tint on white, never darker than encoded luminance .62 (about 7:1 against the dark ink)
+      float amt = clamp(max(C.r, max(C.g, C.b)) * 1.6, 0.0, 1.0);
+      vec3 hue = C / max(max(C.r, max(C.g, C.b)), 0.0001);
+      vec3 res = mix(vec3(1.0), hue * 0.8, amt * 0.6);
+      float rl = dot(res, vec3(0.2126, 0.7152, 0.0722));
+      res = mix(vec3(1.0), res, min(1.0, 0.38 / max(1.0 - rl, 0.0001)));
+      gl_FragColor = vec4(res, 1.0);` : `
       C *= min(1.0, 0.42 / max(lum, 0.0001));
       float a = max(C.r, max(C.g, C.b));
-      gl_FragColor = vec4(C, a);
+      gl_FragColor = vec4(C, a);`}
     }
   `;
 
@@ -417,13 +425,14 @@
     const canvas = doc.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     canvas.setAttribute('data-headroom', 'fluid');
+    const light = !!opts.light; // white ground and soft dark-on-light smoke instead of glowing smoke on black
     let strength = clamp(+opts.strength || 1, 0.2, 1);
-    Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none', opacity: '1', background: 'black' });
+    Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none', opacity: '1', background: light ? 'white' : 'black' });
 
     let gl = null;
     let ext = null;
     let shading = !isMobile();
-    let bloomOn = true;
+    let bloomOn = !light; // the glow only adds light: not wanted on white
     const programs = [], shaders = [], buffers = [];
     let program = {}, displayProgram = null;
     let blit = null;
@@ -496,7 +505,7 @@
         linear = gl.getExtension('OES_texture_half_float_linear');
         if (!halfFloat) throw new Error('no half float');
       }
-      gl.clearColor(0.0, 0.0, 0.0, 1.0); // BACK_COLOR black, not transparent
+      if (light) gl.clearColor(1.0, 1.0, 1.0, 1.0); else gl.clearColor(0.0, 0.0, 0.0, 1.0); // BACK_COLOR, never transparent
 
       const type = isWebGL2 ? gl.HALF_FLOAT : halfFloat.HALF_FLOAT_OES;
       let rgba, rg, r;
@@ -541,7 +550,7 @@
     function setupPrograms() {
       const vs = compileShader(gl.VERTEX_SHADER, BASE_VERT);
       program.clear = makeProgram(vs, CLEAR_FRAG);
-      displayProgram = makeProgram(vs, displayFrag(shading, bloomOn));
+      displayProgram = makeProgram(vs, displayFrag(shading, bloomOn, light));
       program.bloomPrefilter = makeProgram(vs, BLOOM_PREFILTER_FRAG);
       program.bloomBlur = makeProgram(vs, BLOOM_BLUR_FRAG);
       program.bloomFinal = makeProgram(vs, BLOOM_FINAL_FRAG);
@@ -960,6 +969,7 @@
     const root = doc.documentElement;
     api = {
       canvas,
+      light,
       setStrength(v) {
         strength = clamp(+v || strength, 0.2, 1);
         if (!destroyed && !lost && (reduced || !raf)) { try { render(); } catch {} } // a still frame (reduced motion, hidden tab) shows the new brightness at once

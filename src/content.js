@@ -164,7 +164,8 @@
     const token = ++skyToken;
     // Only the real weather sky needs a place and a forecast; every other background (and the sky that just follows the clock) needs neither.
     const style = AM.BG_IDS.includes(settings.weatherStyle) ? settings.weatherStyle : 'sky';
-    const fluid = style === 'fluid';
+    const fluid = style === 'fluid' || style === 'fluidlight';
+    const fluidLight = style === 'fluidlight'; // the same smoke on a white ground, with dark text
     const scene = AM.BG_SCENES.includes(style) ? style : null;
     const show = adapter && settings.weather && (style !== 'sky' || (settings.weatherPlace && (weatherData || settings.weatherForce)));
     if (sky && skyStyle !== style) { sky.destroy(); sky = null; } // another background was chosen: start over
@@ -194,6 +195,7 @@
           strength: settings.weatherStrength,
           frost: settings.frostedStrips,
           fluid,
+          fluidLight,
           scene,
           sceneEnv: scene ? sceneEnv() : null,
           // The renderer has destroyed itself after a lost graphics context: try again, at most 3 times per page load.

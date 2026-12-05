@@ -115,8 +115,8 @@ function ago(t) {
 // The backgrounds, drawn as a gallery of live previews: the weather sky and the fluid are CSS pictures (see .thumb in options.css), the rest are small
 // canvases that Scenes.preview() animates while they are on screen. Sorted into groups.
 const BG_GROUPS = [['Live', 'Follow the real world'], ['Calm', 'Atmosphere, nothing to set up'], ['Smart', 'Tells you something'], ['Yours', 'Your colour, your picture']];
-const thumb = (v) => v === 'fluid'
-  ? '<span class="thumb th-fluid"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>'
+const thumb = (v) => v === 'fluid' || v === 'fluidlight'
+  ? '<span class="thumb th-fluid' + (v === 'fluidlight' ? ' th-fluidlight' : '') + '"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>'
   : v === 'sky'
     ? '<span class="thumb th-sky"><i class="sun"></i><i class="cl c1"></i><i class="cl c2"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>'
     : `<span class="thumb th-live"><canvas data-scene="${v}" aria-hidden="true"></canvas><span class="tw"><b></b><s></s><s class="r"></s></span></span>`;
@@ -239,7 +239,7 @@ async function weatherPage() {
     bgColourCard(),
     bgImageCard(bgImg),
     reactiveCard(),
-    card('About this background', `<div class="set-row"><div class="set-l"><div class="set-d">This background needs no place and fetches nothing. Your place, units, Right now and Try a look are for the Weather sky only, so they are hidden. Sky strength and Frosted strips still apply. The Time of day sky follows your computer's clock; with a place set it also uses the real sunrise and sunset.</div></div></div>`, { icon: 'info', attrs: 'data-for="time aurora stars gradient rain snow fluid solid image reactive"' }),
+    card('About this background', `<div class="set-row"><div class="set-l"><div class="set-d">This background needs no place and fetches nothing. Your place, units, Right now and Try a look are for the Weather sky only, so they are hidden. Sky strength and Frosted strips still apply. The Time of day sky follows your computer's clock; with a place set it also uses the real sunrise and sunset.</div></div></div>`, { icon: 'info', attrs: 'data-for="time aurora stars gradient rain snow fluid fluidlight solid image reactive"' }),
     card('What leaves your computer', `<div class="set-row stack"><div class="set-c"><div class="note">Only the <b>rounded coordinates</b> of the place you choose (about 1&nbsp;km) go to <b>open-meteo.com</b>, a free weather service, to ask for the forecast. Your location is never sent anywhere else, never tied to who you are, and the place is not part of exported settings. If you type a city name, that text is sent to Open-Meteo's free geocoding service to find the place. Turn the weather off and nothing is sent.</div></div></div>`, { icon: 'lock' }),
   )}
   </div>`;

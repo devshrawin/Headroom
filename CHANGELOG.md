@@ -2,6 +2,11 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
+## Unreleased
+
+### Added
+- **Fluid, light** (Settings → Appearance → Calm): the cursor-following fluid on a white page, in soft tints that are never darker than the dark text can read against. The page text turns dark. No glow, so it is lighter on the GPU than the dark Fluid.
+
 ## 2.2.0 — 2026-12-04
 
 ### Added
