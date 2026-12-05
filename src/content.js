@@ -353,7 +353,7 @@
       settings = s;
       adapter = AM.adapterFor(host, settings);
       if (!adapter) return;
-      // Lets the on-page panel change a setting (e.g. "Turn off weather"); onChanged below applies it.
+      // Lets the on-page panel change a setting (e.g. "Turn off background"); onChanged below applies it.
       AM.setSetting = async (key, value) => {
         const patch = key && typeof key === 'object' ? key : { [key]: value };
         const { settings: stored } = await AM.storage.get('settings');

@@ -966,7 +966,7 @@ let logRenderT = 0, statsT = 0;
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== 'local') return;
   if (c[AM.whatsNew.KEY]) { WN = AM.whatsNew.clean(c[AM.whatsNew.KEY].newValue); refreshNav(); if (page === 'new' && !query) render(); }
-  // Settings changed somewhere else (the bar dragged to another edge, "Turn off weather" in the on-page panel, a second
+  // Settings changed somewhere else (the bar dragged to another edge, "Turn off background" in the on-page panel, a second
   // Settings tab). Take over just the keys that changed there, so this page never writes an old value back on its next save.
   if (c.settings && S && !written.includes(canon(c.settings.newValue))) {
     const nv = c.settings.newValue || {}, ov = c.settings.oldValue || {};

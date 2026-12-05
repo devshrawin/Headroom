@@ -311,13 +311,13 @@ test('a11y: Escape that closes the panel stops propagation so the site does not 
   assert.equal(stopped, 1, 'a closed panel lets Escape through to the site');
 });
 
-test('the panel has a one-click "Turn off weather", and "Turn on weather" after it', () => {
+test('the panel has a one-click "Turn off background", and "Turn on background" after it', () => {
   const w = loadWidget();
   const calls = [];
   w.AM.setSetting = (k, v) => calls.push([k, v]);
   w.update('Claude', [real(10)], { weather: true, weatherPlace: { name: 'Home', lat: 1, lon: 2 } });
   w.click();
-  assert.match(w.panelText(), /Turn off weather/);
+  assert.match(w.panelText(), /Turn off background/);
   w.root.byClass('weather-btn')[0].fire('click');
   assert.equal(JSON.stringify(calls[0]), JSON.stringify(['weather', false]));
 
@@ -325,7 +325,7 @@ test('the panel has a one-click "Turn off weather", and "Turn on weather" after 
   v.AM.setSetting = (k, val) => calls.push([k, val]);
   v.update('Claude', [real(10)], { weather: false, weatherPlace: { name: 'Home', lat: 1, lon: 2 } });
   v.click();
-  assert.match(v.panelText(), /Turn on weather/);
+  assert.match(v.panelText(), /Turn on background/);
   v.root.byClass('weather-btn')[0].fire('click');
   assert.equal(JSON.stringify(calls[1]), JSON.stringify(['weather', true]));
 

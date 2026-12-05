@@ -67,7 +67,7 @@ Each permission, and why the extension asks for it, is listed in the Chrome Web 
 
 ## Your control
 
-- Turn off notifications, the weather, the chat figures or the whole on-page meter in Settings (the weather also has a **Turn off weather** button on the page), and choose or change the place any time.
+- Turn off notifications, the weather, the chat figures or the whole on-page meter in Settings (the weather also has a **Turn off background** button on the page), and choose or change the place any time.
 - Remove a site you added in Settings, which also revokes its permission.
 - Tick or untick **Debug**, and **Clear log**, in Settings.
 - Uninstalling the extension deletes everything it stored. Revoking the location permission in Chrome stops "Use my location"; typing a city never needs it.

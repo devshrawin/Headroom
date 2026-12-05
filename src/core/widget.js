@@ -543,9 +543,9 @@
     foot.append(gear);
     if (AM.setSetting && lastSettings.weatherPlace) {
       const on = lastSettings.weather !== false;
-      const wb = el('button', 'btn weather-btn', on ? 'Turn off weather' : 'Turn on weather');
+      const wb = el('button', 'btn weather-btn', on ? 'Turn off background' : 'Turn on background');
       wb.type = 'button';
-      wb.title = on ? 'Hide the weather background on the page' : 'Show the weather background on the page';
+      wb.title = on ? 'Hide the background on the page' : 'Show the background on the page';
       wb.addEventListener('click', () => AM.setSetting('weather', !on));
       foot.append(wb);
     }
