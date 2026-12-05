@@ -220,5 +220,8 @@ h2 { margin: 0 0 6px; font-size: clamp(24px, 1vw + 18px, 36px); line-height: 1.1
 .opt.tile span { font-size: 13.5px; padding: 0 4px; line-height: 1.35; }
 .t-sky { background: linear-gradient(180deg, #3f8fe0 0%, #86c1f3 60%, #dcecfb 100%) !important; }
 .t-fluid { background: radial-gradient(circle at 25% 30%, #ff3d9a 0, rgba(255,61,154,0) 45%), radial-gradient(circle at 70% 40%, #29d8e6 0, rgba(41,216,230,0) 45%), radial-gradient(circle at 45% 90%, #7b5cff 0, rgba(123,92,255,0) 50%), #08070f !important; }
+.t-fluidlight { background: radial-gradient(circle at 25% 30%, rgba(255,61,154,.55) 0, rgba(255,61,154,0) 45%), radial-gradient(circle at 70% 40%, rgba(41,216,230,.6) 0, rgba(41,216,230,0) 45%), radial-gradient(circle at 45% 90%, rgba(123,92,255,.5) 0, rgba(123,92,255,0) 50%), #f6f5fa !important; }
+.t-fluidmono { background: radial-gradient(circle at 25% 30%, rgba(255,255,255,.5) 0, rgba(255,255,255,0) 45%), radial-gradient(circle at 70% 40%, rgba(255,255,255,.4) 0, rgba(255,255,255,0) 45%), radial-gradient(circle at 45% 90%, rgba(255,255,255,.3) 0, rgba(255,255,255,0) 50%), #08070f !important; }
+.t-fluidlightmono { background: radial-gradient(circle at 25% 30%, rgba(17,17,17,.4) 0, rgba(17,17,17,0) 45%), radial-gradient(circle at 70% 40%, rgba(17,17,17,.3) 0, rgba(17,17,17,0) 45%), radial-gradient(circle at 45% 90%, rgba(17,17,17,.25) 0, rgba(17,17,17,0) 50%), #f6f6f6 !important; }
 .t-off { background: repeating-linear-gradient(45deg, #1b1b22 0 8px, #22222b 8px 16px) !important; }
 .more-bg { margin: 10px 0 0; font-size: 14.5px; color: var(--muted); }
