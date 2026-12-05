@@ -15,7 +15,7 @@ Mature content: none
 
 Images (docs/store/assets/):
   Store icon 128x128: store-icon-128.png
-  Screenshots (up to 5, all 1280x800 24-bit PNG, no alpha): 1-clear-day.png, 2-sunset-details.png, 3-fluid.png, 4-settings-weather.png, 5-welcome.png
+  Screenshots (up to 5, all 1280x800 24-bit PNG, no alpha): 1-clear-day.png, 2-sunset-details.png, 3-aurora.png, 4-usage-reactive.png, 5-settings-backgrounds.png
   Small promo tile 440x280: promo-tile-440x280.png
   Marquee 1400x560 (optional): marquee-1400x560.png
 
@@ -30,6 +30,8 @@ Headroom does two things on the AI chat sites you use: it shows how much of your
 Your limit, as a thin bar. A slim bar runs along the edge of the page and fills as you use your limit. Drag it to the top, bottom, left or right edge, wherever it bothers you least. Point at it for the percentage and when it resets, click it for the details. Shapes as well as colours show the level, so it reads without colour.
 
 The real weather, behind your chat. Choose where you are (use your location, or type a city) and the page gets a living sky that follows the real weather and the real hour: sun, moon and stars, moving clouds, rain, snow, fog, lightning and falling leaves in autumn. It never blocks the page or your clicks, you can turn it off with one click, and you can lower its strength if text is hard to read.
+
+A background that fits your mood. Choose from eleven, each with a live preview in Settings: the real weather where you are, the time of day, an aurora, a starfield, a drifting gradient in colours you pick, rain, snow, a swirling fluid that follows your cursor, a solid colour or your own picture, and one that turns from calm blue to amber to red as you near your limit. Text on top stays readable on every one, and a single click turns it off.
 
 Real numbers where the site provides them. Where a site shows your usage, Headroom reads those figures from your own logged-in tab. Where it does not, Headroom counts your messages against limits you set yourself.
 
