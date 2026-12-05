@@ -60,11 +60,14 @@
     { id: 'snow', name: 'Snow', group: 'Calm', scene: true, desc: 'Snow falling slowly through a blue night.' },
     { id: 'fluid', name: 'Fluid', group: 'Calm', desc: 'Dark coloured smoke that swirls, glows and follows your cursor.' },
     { id: 'fluidlight', name: 'Fluid, light', group: 'Calm', desc: 'Soft coloured smoke on a white page that follows your cursor. The text turns dark.' },
+    { id: 'fluidmono', name: 'Fluid, mono', group: 'Calm', desc: 'Black and white only: pale smoke swirling on black, following your cursor.' },
+    { id: 'fluidlightmono', name: 'Fluid, light mono', group: 'Calm', desc: 'Black and white only: grey smoke swirling on white, following your cursor. The text turns dark.' },
     { id: 'reactive', name: 'Usage-reactive', group: 'Smart', scene: true, desc: 'Calm and blue while you have plenty left, amber when you are close, red at the limit. It moves faster the closer you get.' },
     { id: 'solid', name: 'Solid colour', group: 'Yours', scene: true, desc: 'One colour, nothing moving. Kept dark enough to read.' },
     { id: 'image', name: 'Your image', group: 'Yours', scene: true, desc: 'A picture from your computer, shaded so the text stays readable. It never leaves your computer.' },
   ];
   AM.BG_IDS = AM.BG_STYLES.map((x) => x.id);
+  AM.FLUID_IDS = ['fluid', 'fluidlight', 'fluidmono', 'fluidlightmono']; // all drawn by fluid-sim.js; 'light' = white ground, 'mono' = black and white only
   AM.BG_SCENES = AM.BG_STYLES.filter((x) => x.scene).map((x) => x.id);
   AM.DEFAULT_BG_COLOURS = ['#3b2a8c', '#0e7490', '#9d2a6b'];
   // three '#rrggbb' colours for the Gradient (the Solid colour uses the first); anything else falls back to the default

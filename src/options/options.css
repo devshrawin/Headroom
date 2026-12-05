@@ -270,12 +270,16 @@ input[type="range"] { width: 200px; max-width: 100%; accent-color: var(--accent)
 .th-fluidlight i { mix-blend-mode: multiply; opacity: .55; }
 .th-fluidlight .tw { background: rgba(20,19,26,.06); border-color: rgba(20,19,26,.2); }
 .th-fluidlight .tw s { background: rgba(20,19,26,.3); } .th-fluidlight .tw s.r { background: rgba(20,19,26,.45); }
+/* the mono ones: only white (on black) or black (on white) smoke */
+.th-mono i { background: radial-gradient(circle, #fff 0, rgba(255,255,255,0) 68%) !important; opacity: .55; }
+.th-fluidlight.th-mono { background: #f6f6f6; }
+.th-fluidlight.th-mono i { background: radial-gradient(circle, #111 0, rgba(17,17,17,0) 68%) !important; opacity: .5; }
 
 /* only the controls for the chosen background: [data-sky-only] shows for the Weather sky, [data-for="a b"] for the backgrounds it lists */
 .wx:not([data-bg="sky"]) [data-sky-only] { display: none; }
 .wx [data-for] { display: none; }
 .wx[data-bg="time"] [data-for~="time"], .wx[data-bg="aurora"] [data-for~="aurora"], .wx[data-bg="stars"] [data-for~="stars"], .wx[data-bg="gradient"] [data-for~="gradient"], .wx[data-bg="rain"] [data-for~="rain"],
-.wx[data-bg="snow"] [data-for~="snow"], .wx[data-bg="fluid"] [data-for~="fluid"], .wx[data-bg="fluidlight"] [data-for~="fluidlight"], .wx[data-bg="solid"] [data-for~="solid"], .wx[data-bg="image"] [data-for~="image"], .wx[data-bg="reactive"] [data-for~="reactive"] { display: block; }
+.wx[data-bg="snow"] [data-for~="snow"], .wx[data-bg="fluid"] [data-for~="fluid"], .wx[data-bg="fluidlight"] [data-for~="fluidlight"], .wx[data-bg="fluidmono"] [data-for~="fluidmono"], .wx[data-bg="fluidlightmono"] [data-for~="fluidlightmono"], .wx[data-bg="solid"] [data-for~="solid"], .wx[data-bg="image"] [data-for~="image"], .wx[data-bg="reactive"] [data-for~="reactive"] { display: block; }
 
 /* the gallery: groups of live tiles, a picture on top and the name below */
 .bgpicker { display: grid; gap: 22px; }

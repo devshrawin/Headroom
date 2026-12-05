@@ -203,11 +203,11 @@ try {
       await reset({ weatherStyle: 'sky' });
       await optionsAt('weather');
       const styles = await page.evaluate(() => [...globalThis.Headroom.BG_IDS]);
-      const want = ['sky', 'time', 'aurora', 'stars', 'gradient', 'rain', 'snow', 'fluid', 'fluidlight', 'reactive', 'solid', 'image'];
+      const want = ['sky', 'time', 'aurora', 'stars', 'gradient', 'rain', 'snow', 'fluid', 'fluidlight', 'fluidmono', 'fluidlightmono', 'reactive', 'solid', 'image'];
       eq(styles, want, 'the background list');
       eq(await page.locator('label.bgopt').count(), want.length, 'tiles');
       // a live preview on every tile that is not a CSS picture
-      eq(await page.locator('.th-live canvas[data-scene]').count(), want.length - 3, 'preview canvases');
+      eq(await page.locator('.th-live canvas[data-scene]').count(), want.length - 5, 'preview canvases');
       for (const id of want) {
         await page.locator(`label.bgopt:has(input[value="${id}"])`).click();
         ok(await waitFor(async () => (await settings()).weatherStyle === id), id + ' not saved');

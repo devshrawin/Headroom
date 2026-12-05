@@ -81,7 +81,7 @@
 
   // The four display variants (plain / bloom / shading / bloom + shading) of the original, built from one template. Shading
   // lights the dye like a bumpy surface; bloom adds the blurred bright parts back on top.
-  const displayFrag = (shading, bloom, light) => `
+  const displayFrag = (shading, bloom, light, mono) => `
     precision highp float;
     precision highp sampler2D;
 
@@ -119,8 +119,8 @@
       ${light ? `
       // Light mode: the smoke is a soft tint on white, never darker than encoded luminance .62 (about 7:1 against the dark ink)
       float amt = clamp(max(C.r, max(C.g, C.b)) * 1.6, 0.0, 1.0);
-      vec3 hue = C / max(max(C.r, max(C.g, C.b)), 0.0001);
-      vec3 res = mix(vec3(1.0), hue * 0.8, amt * 0.6);
+      vec3 tint = ${mono ? 'vec3(0.0)' : 'C / max(max(C.r, max(C.g, C.b)), 0.0001) * 0.8'};
+      vec3 res = mix(vec3(1.0), tint, amt * 0.6);
       float rl = dot(res, vec3(0.2126, 0.7152, 0.0722));
       res = mix(vec3(1.0), res, min(1.0, 0.38 / max(1.0 - rl, 0.0001)));
       gl_FragColor = vec4(res, 1.0);` : `
@@ -409,7 +409,8 @@
     }
     return { r, g, b };
   }
-  function generateColor() {
+  function generateColor(mono) {
+    if (mono) return { r: 0.3, g: 0.3, b: 0.3 }; // black and white only: white smoke (on a light page the amount of smoke is what shows)
     const c = HSVtoRGB(Math.random(), 1.0, 1.0);
     c.r *= 0.3; c.g *= 0.3; c.b *= 0.3;
     return c;
@@ -425,6 +426,7 @@
     const canvas = doc.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     canvas.setAttribute('data-headroom', 'fluid');
+    const mono = !!opts.mono;
     const light = !!opts.light; // white ground and soft dark-on-light smoke instead of glowing smoke on black
     let strength = clamp(+opts.strength || 1, 0.2, 1);
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none', opacity: '1', background: light ? 'white' : 'black' });
@@ -550,7 +552,7 @@
     function setupPrograms() {
       const vs = compileShader(gl.VERTEX_SHADER, BASE_VERT);
       program.clear = makeProgram(vs, CLEAR_FRAG);
-      displayProgram = makeProgram(vs, displayFrag(shading, bloomOn, light));
+      displayProgram = makeProgram(vs, displayFrag(shading, bloomOn, light, mono));
       program.bloomPrefilter = makeProgram(vs, BLOOM_PREFILTER_FRAG);
       program.bloomBlur = makeProgram(vs, BLOOM_BLUR_FRAG);
       program.bloomFinal = makeProgram(vs, BLOOM_FINAL_FRAG);
@@ -835,7 +837,7 @@
 
     function multipleSplats(amount) {
       for (let i = 0; i < amount; i++) {
-        const color = generateColor();
+        const color = generateColor(mono);
         color.r *= 3.0; color.g *= 3.0; color.b *= 3.0; // the original's x10 is a light show; this is a background
         splat(Math.random(), Math.random(), 1000 * (Math.random() - 0.5), 1000 * (Math.random() - 0.5), color);
       }
@@ -855,7 +857,7 @@
     // The original's logic: the last move since the previous frame becomes one splat along the movement. Index 0 is the mouse,
     // the rest are touches. A pointer's first move only sets its position, so there is no streak from wherever it last was.
     const pointers = [];
-    for (let i = 0; i < 6; i++) pointers.push({ x: 0, y: 0, dx: 0, dy: 0, down: false, moved: false, color: generateColor() });
+    for (let i = 0; i < 6; i++) pointers.push({ x: 0, y: 0, dx: 0, dy: 0, down: false, moved: false, color: generateColor(mono) });
     let lastColorChange = 0;
     let reduced = false;
 
@@ -888,7 +890,7 @@
       }
       if (lastColorChange + 100 < now) { // pointer colour changes ten times a second
         lastColorChange = now;
-        for (const p of pointers) p.color = generateColor();
+        for (const p of pointers) p.color = generateColor(mono);
       }
     };
 

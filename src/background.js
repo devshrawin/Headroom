@@ -57,7 +57,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // The weather sky's renderer (or the sky plus the fluid renderer, or plus the 2D scenes), injected into the asking frame like the
     // rest of the content scripts. The file lists are fixed here: a page can never choose what gets injected.
     if (!sender.tab || sender.tab.id == null) { sendResponse({ ok: false, error: 'no tab' }); return; }
-    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, files: (msg.style === 'fluid' || msg.style === 'fluidlight') ? AM.FLUID_FILES : AM.BG_SCENES.includes(msg.style) ? AM.SCENE_FILES : AM.WEATHER_FILES })
+    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, files: AM.FLUID_IDS.includes(msg.style) ? AM.FLUID_FILES : AM.BG_SCENES.includes(msg.style) ? AM.SCENE_FILES : AM.WEATHER_FILES })
       .then(() => sendResponse({ ok: true }))
       .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
     return true;

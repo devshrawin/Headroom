@@ -1010,7 +1010,7 @@ void main(){
     // If the fluid cannot start (no WebGL2/float textures), the sky simply draws as usual.
     // The 2D backgrounds (scenes.js: aurora, stars, gradient, rain, snow, solid, image, usage-reactive) are handled the same way as the fluid: a
     // canvas above this one, and this sky only decides the ink. `fluid` below means "an overlay draws the picture".
-    const fluid = opts.fluid && AM.FluidSim ? AM.FluidSim.mount({ strength: opts.strength, light: !!opts.fluidLight, onLost: () => onLost() })
+    const fluid = opts.fluid && AM.FluidSim ? AM.FluidSim.mount({ strength: opts.strength, light: !!opts.fluidLight, mono: !!opts.fluidMono, onLost: () => onLost() })
       : opts.scene && AM.Scenes ? AM.Scenes.mount({ kind: opts.scene, strength: opts.strength, ...(opts.sceneEnv || {}), onLost: () => onLost() }) : null;
 
     const lightGround = !!(fluid && opts.fluidLight && fluid.light); // the light fluid: a white ground, so the text always takes the dark ink
