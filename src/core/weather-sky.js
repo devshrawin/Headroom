@@ -762,6 +762,26 @@ void main(){
       }
       // (a rounded ::before / ::after behind the text is a card, not a strip: it keeps its paint)
       if (strip && !rounded(cs) && (pageTinted(cs) || (pageTinted(pre) && !rounded(pre)) || (pageTinted(post) && !rounded(post)))) { tintMarked.add(el); el.setAttribute(MARK, ''); dropIsland(el); if (edgeTouch(r, vh)) el.setAttribute(FROST, ''); }
+      // A pale fade or glow along the very top (ChatGPT's header: a light gradient or a big soft shadow that is not exactly the page
+      // colour, and may hang below the header from a pseudo-element) would stay a white haze over a dark sky and hide the white text.
+      // Anything wide, square and text-free that touches the top edge and paints a light fade is cleared like a header strip.
+      else if (strip && r.top <= 3 && r.bottom > 0 && (!rounded(cs) || cs.pointerEvents === 'none' || radiusOf(cs) <= 12) && !hasOwnText(el) && !el.matches(INTERACTIVE) && !el.querySelector(EDIT_SEL) && (lightFade(cs) || lightFade(pre) || lightFade(post))) {
+        tintMarked.add(el); el.setAttribute(MARK, ''); el.setAttribute(HALO, ''); dropIsland(el);
+      }
+    }
+    // a gradient with a light, mostly opaque stop, or a wide soft light shadow (blur 20 px+)
+    function lightFade(cs) {
+      const isLight = (c) => c && c[3] >= .5 && (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 >= .6;
+      const img = cs.backgroundImage || '';
+      if (img.indexOf('gradient') >= 0 && (img.match(COLOUR_RE) || []).some((s) => isLight(rgbaOf(s)))) return true;
+      const sh = cs.boxShadow || '';
+      if (sh && sh !== 'none') {
+        for (const part of sh.split(/,(?![^()]*\))/)) {
+          const m = part.match(COLOUR_RE), px = part.replace(COLOUR_RE, ' ').match(/-?[\d.]+px/g);
+          if (m && px && px.length >= 3 && parseFloat(px[2]) >= 20 && isLight(rgbaOf(m[0]))) return true;
+        }
+      }
+      return false;
     }
     // ---- the message box's surroundings ----
     // Sites paint the space right around their message box in the page colour: a plate behind it, a frame that only appears
