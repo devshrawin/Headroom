@@ -5,6 +5,7 @@ All notable changes to Headroom. Versions follow `manifest.json`.
 ## 2.2.2 — 2026-12-07
 
 ### Changed
+- **Snow, Aurora and Rain redrawn to look real**: snow now falls in depth (tiny sharp flakes far away, soft ones in the middle, huge out-of-focus ones near the lens) over moonlit cloud, a pine ridge and a snow field; aurora is made of thin shimmering rays, bright at the bottom edge and fading upward, green to violet, over a ridge of pines; rain gains drifting sheets of far rain and now and then a flash of distant lightning inside the cloud.
 - **New logo**: a bold H on cream whose crossbar is the usage bar, part filled in orange. Drawn as a vector and rendered at each toolbar size. Store icon, tile and marquee rebuilt. Other options are in `docs/logo-options/`.
 
 ### Fixed

@@ -80,34 +80,68 @@
     };
   };
 
-  const AURORA = [[70, 235, 150], [50, 190, 215], [150, 100, 235]];
-  const aurora = () => {
-    let strips = null, key = '', list = null;
-    return (ctx, w, h, t) => {
-      const sh = Math.max(8, Math.round(h * 0.5));
-      if (key !== w + 'x' + h) {
-        key = w + 'x' + h; list = makeStars(w, h, clamp(Math.round(w * h / 9000), 24, 120), 11);
-        strips = AURORA.map((c) => {
-          const cv = document.createElement('canvas'); cv.width = 1; cv.height = sh;
-          const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, sh), d = darken(c, 0.55);
-          gr.addColorStop(0, rgba(d, 0)); gr.addColorStop(0.62, rgba(d, 0.5)); gr.addColorStop(0.78, rgba(d, 0.85)); gr.addColorStop(1, rgba(d, 0));
-          g.fillStyle = gr; g.fillRect(0, 0, 1, sh);
-          return cv;
-        });
+  // ---- night skies: aurora, snow ----
+  // A soft round sprite (white, fading to nothing): stars' halos, snow, bokeh. Tinted by the picture it is drawn into, not by itself.
+  let softSprite = null;
+  const soft = () => softSprite || (softSprite = (() => {
+    const cv = makeCanvas(64, 64), g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.6)'); gr.addColorStop(0.65, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return cv;
+  })());
+  // A ridge of dark hills along the bottom (a transparent canvas, drawn over the sky). `trees` adds pines along it.
+  const bakeRidge = (w, h, frac, seed, col, trees) => {
+    const rw = clamp(Math.round(w * 0.6), 160, 900), rh = Math.max(24, Math.round(rw * h / w * frac)), cv = makeCanvas(rw, rh), g = cv.getContext('2d');
+    const r = rng(seed + 5);
+    const top = (x) => rh * 0.6 + rh * 0.13 * (fbm(x * 0.01 + seed, 2.7, 4) - 0.5) * 2 + rh * 0.02 * (vnoise(x * 0.5 + seed, 1.1) - 0.5);
+    g.fillStyle = rgba(col, 1);
+    for (let x = 0; x < rw; x++) { const y = top(x); g.fillRect(x, y, 1, rh - y); }
+    if (trees) {
+      const s = rh / 44;
+      for (let x = 0; x < rw; x += 2 + r() * 5 * s) {
+        const y = top(x) + 2 * s, th = (5 + r() * 9) * s, wd = th * (0.26 + r() * 0.1);
+        g.beginPath();
+        for (let k = 0; k < 3; k++) { const y0 = y - th + k * th * 0.28, w2 = wd * (0.55 + k * 0.3); g.moveTo(x, y0 - th * 0.2); g.lineTo(x - w2, y0 + th * 0.38); g.lineTo(x + w2, y0 + th * 0.38); }
+        g.closePath(); g.fill();
       }
-      vgrad(ctx, w, h, [[0, '#02050e'], [0.55, '#07112a'], [1, '#0d1a2c']]);
-      drawStarList(ctx, w, h, t, list, 0.55);
+    }
+    return cv;
+  };
+
+  // Aurora: tall curtains made of thin vertical rays. Each ray is a column of light that is sharp and bright at its lower edge and fades out upward,
+  // green low and violet high; the rays shimmer and sway on their own, and the curtain folds slowly. Over a starry sky and a black ridge.
+  const AURORA = [[[60, 235, 140], [90, 120, 235]], [[50, 215, 190], [160, 90, 230]], [[120, 240, 170], [230, 100, 190]]];
+  const bakeAuroraRay = (lo, hi, sh) => {
+    const cv = makeCanvas(1, sh), g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, sh);
+    const a = darken(hi, 0.5), b = darken(lo, 0.55);
+    gr.addColorStop(0, rgba(a, 0)); gr.addColorStop(0.5, rgba(mix3(a, b, 0.5), 0.14)); gr.addColorStop(0.82, rgba(b, 0.55)); gr.addColorStop(0.93, rgba(mix3(b, [200, 255, 220], 0.35), 0.95)); gr.addColorStop(1, rgba(b, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 1, sh);
+    return cv;
+  };
+  const aurora = () => {
+    let rays = null, key = '', list = null, ridge = null;
+    return (ctx, w, h, t) => {
+      const sh = Math.max(16, Math.round(h * 0.62));
+      if (key !== w + 'x' + h) {
+        key = w + 'x' + h; list = makeStars(w, h, clamp(Math.round(w * h / 5000), 40, 200), 11);
+        rays = AURORA.map(([lo, hi]) => bakeAuroraRay(lo, hi, sh)); ridge = bakeRidge(w, h, 0.3, 33, [3, 5, 9], true);
+      }
+      vgrad(ctx, w, h, [[0, '#01040c'], [0.55, '#06102a'], [1, '#0d1a2c']]);
+      drawStarList(ctx, w, h, t, list, 0.7);
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 3; i++) {
         const sp = 1 + i * 0.28;
-        for (let x = 0; x < w; x += 2) {
+        for (let x = 0; x < w; x += 1) {
           const u = x / w;
-          const y = h * (0.2 + 0.13 * i) + Math.sin(u * 5 + t * 0.3 * sp + i * 2.1) * h * 0.075 + Math.sin(u * 11.5 - t * 0.21 * sp + i) * h * 0.03;
-          ctx.globalAlpha = clamp(0.62 + 0.38 * Math.sin(u * 7.5 + t * 0.45 * sp + i * 1.7), 0.08, 1) * 0.72;
-          ctx.drawImage(strips[i], 0, 0, 1, sh, x, y, 2, sh);
+          const fold = Math.sin(u * 4.2 + t * 0.12 * sp + i * 2.1) * h * 0.09 + Math.sin(u * 9.5 - t * 0.17 * sp + i) * h * 0.035;
+          const ray = vnoise(x * (0.06 + i * 0.01) + i * 31, t * 0.5 * sp + i), shim = vnoise(x * 0.17 + i * 7, t * 1.6 + i * 3);
+          const hgt = sh * (0.82 + 0.28 * ray), y = h * (0.24 + 0.12 * i) + fold - hgt * 0.68;
+          ctx.globalAlpha = clamp(0.5 + 0.55 * Math.sin(u * 6.5 + t * 0.35 * sp + i * 1.7), 0.06, 1) * (0.34 + 0.5 * shim) * (0.4 + 0.75 * ray);
+          ctx.drawImage(rays[i], 0, 0, 1, sh, x, y, 1, hgt);
         }
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(ridge, 0, h - h * 0.3, w, h * 0.3);
     };
   };
 
@@ -160,8 +194,17 @@
     g.fillStyle = ground; g.fillRect(0, rh * 0.84, rw, rh * 0.16);
     return cv;
   };
+  const bakeRainSheet = () => {
+    const n = 256, cv = makeCanvas(n, n), g = cv.getContext('2d'), r = rng(9);
+    g.lineCap = 'round';
+    for (let i = 0; i < 260; i++) {
+      const x = r() * n, y = r() * n, l = 10 + r() * 40; g.strokeStyle = 'rgba(200,215,235,' + (0.04 + r() * 0.1).toFixed(3) + ')'; g.lineWidth = 0.7 + r() * 0.8;
+      for (const o of [-n, 0, n]) { g.beginPath(); g.moveTo(x, y + o); g.lineTo(x, y + o + l); g.stroke(); }
+    }
+    return cv;
+  };
   const rain = () => {
-    let key = '', clouds = null, land = null, drops = null, rings = null;
+    let key = '', clouds = null, land = null, drops = null, rings = null, sheet = null;
     return (ctx, w, h, t) => {
       if (!clouds) clouds = bakeRainClouds();
       if (key !== w + 'x' + h) {
@@ -180,7 +223,23 @@
         ctx.drawImage(clouds, -off, 0, w, sky); ctx.drawImage(clouds, w - off, 0, w, sky);
       }
       ctx.globalAlpha = 1;
+      // distant sheet lightning: now and then the cloud lights up from within for a moment
+      const ls = Math.floor(t / 13), lr = hash1(ls * 3 + 1);
+      if (lr < 0.55) {
+        const lt = t - ls * 13 - (lr / 0.55) * 9;
+        if (lt > 0 && lt < 1.2) {
+          const e = Math.exp(-lt * 4.5) * (0.65 + 0.35 * Math.sin(lt * 40)), lx = w * (0.2 + 0.6 * hash1(ls + 7)), lg = ctx.createRadialGradient(lx, h * 0.25, 0, lx, h * 0.25, w * 0.6);
+          lg.addColorStop(0, 'rgba(165,185,225,' + (0.3 * e).toFixed(3) + ')'); lg.addColorStop(1, 'rgba(165,185,225,0)');
+          ctx.fillStyle = lg; ctx.fillRect(0, 0, w, h * 0.75);
+        }
+      }
       ctx.drawImage(land, 0, h * 0.34, w, h * 0.66); // the land begins low enough that the clouds reach down behind the hills
+      // far rain as two drifting sheets of fine streaks (a haze of rain behind the single drops)
+      if (!sheet) sheet = ctx.createPattern(bakeRainSheet(), 'repeat');
+      for (const [k, sp, al] of [[1, 1.2, 0.55], [1.9, 2, 0.7]]) {
+        ctx.save(); ctx.globalAlpha = al * weight; ctx.translate(0, (t * h * sp * 0.9) % (256 * k)); ctx.transform(1, 0, -gust, 1, 0, 0); ctx.scale(k, k);
+        ctx.fillStyle = sheet; ctx.fillRect(-w * 2, -h * 2, w * 5, h * 5); ctx.restore();
+      }
       // the rain, in four depth bins: one stroke per bin keeps it cheap
       const ALPHA = [0.07, 0.12, 0.2, 0.3], WIDTH = [1, 1, 1.3, 1.7];
       for (let bin = 0; bin < 4; bin++) {
@@ -208,20 +267,78 @@
     };
   };
 
+  // Snow: a still, heavy winter night. Slow moonlit cloud under a ridge of pines and a pale snow field; the flakes fall in depth: far ones are tiny and
+  // sharp, middle ones soft, and a few huge out-of-focus ones drift close to the lens. A gentle wind carries them sideways in gusts.
+  const bakeSnowSky = () => {
+    const cw = 160, ch = 70, cv = makeCanvas(cw, ch), g = cv.getContext('2d'), img = g.createImageData(cw, ch), d = img.data;
+    for (let j = 0; j < ch; j++) {
+      const v = j / ch;
+      for (let i = 0; i < cw; i++) {
+        const n = fbm((i / cw) * 4, v * 2.2, 5, 4), c = smooth((n - 0.3) / 0.5), o = (j * cw + i) * 4;
+        const base = [lerp(10, 40, v), lerp(17, 54, v), lerp(33, 78, v)], k = 0.7 + 0.55 * c;
+        d[o] = base[0] * k; d[o + 1] = base[1] * k; d[o + 2] = base[2] * k; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return cv;
+  };
+  const bakeSnowLand = (w, h) => {
+    const rw = clamp(Math.round(w * 0.6), 160, 900), rh = Math.max(40, Math.round(rw * h / w)), cv = makeCanvas(rw, rh), g = cv.getContext('2d');
+    const r = rng(41), top = rh * 0.56, s = rh / 100;
+    const hill = (x, off, amp, f, seed) => top + rh * off + amp * (fbm(x * f + seed, 2.9, 3) - 0.5) * 2;
+    // far hills in mist, then a pine ridge, then the snow field in front
+    for (const [off, amp, f, seed, col, mist] of [[0.0, 7, 0.011, 3, [38, 52, 76], 0.3], [0.1, 9, 0.016, 12, [24, 34, 52], 0.22]]) {
+      for (let x = 0; x < rw; x++) { const y = hill(x, off, amp * s, f, seed), gr = g.createLinearGradient(0, y, 0, y + rh * 0.3); gr.addColorStop(0, rgba(col, 1)); gr.addColorStop(1, rgba(col.map((v) => v * 0.75), 1)); g.fillStyle = gr; g.fillRect(x, y, 1, rh - y); }
+      const m = g.createLinearGradient(0, top + rh * off - 6 * s, 0, top + rh * off + 16 * s);
+      m.addColorStop(0, 'rgba(120,140,170,0)'); m.addColorStop(0.5, 'rgba(120,140,170,' + mist + ')'); m.addColorStop(1, 'rgba(120,140,170,0)');
+      g.fillStyle = m; g.fillRect(0, top + rh * off - 6 * s, rw, 22 * s);
+    }
+    g.fillStyle = 'rgb(9,14,24)';
+    for (let x = 0; x < rw; x += 1.5 + r() * 4 * s) {
+      const y = hill(x, 0.19, 6 * s, 0.02, 20) + 2 * s, th = (7 + r() * 16) * s, wd = th * (0.27 + r() * 0.08);
+      g.beginPath();
+      for (let k = 0; k < 4; k++) { const y0 = y - th + k * th * 0.24, w2 = wd * (0.4 + k * 0.27); g.moveTo(x, y0 - th * 0.16); g.lineTo(x - w2, y0 + th * 0.3); g.lineTo(x + w2, y0 + th * 0.3); }
+      g.closePath(); g.fill();
+    }
+    for (let x = 0; x < rw; x++) { // the field: pale blue-white snow, lit from above, drifts shaping its edge
+      const y = hill(x, 0.3, 5 * s, 0.014, 40), gr = g.createLinearGradient(0, y, 0, rh);
+      gr.addColorStop(0, 'rgb(78,96,126)'); gr.addColorStop(0.35, 'rgb(52,66,92)'); gr.addColorStop(1, 'rgb(20,28,44)');
+      g.fillStyle = gr; g.fillRect(x, y, 1, rh - y);
+    }
+    return cv;
+  };
   const snow = () => {
-    let flakes = null, key = '';
+    let key = '', sky = null, land = null, flakes = null;
     return (ctx, w, h, t) => {
+      if (!sky) sky = bakeSnowSky();
       if (key !== w + 'x' + h) {
-        key = w + 'x' + h;
-        const r = rng(5), n = clamp(Math.round(w * h / 4800), 50, 280), sc = h / 450;
-        flakes = Array.from({ length: n }, () => { const z = Math.pow(r(), 2); return { x: r(), y: r(), z, rad: (0.9 + z * 2.8) * sc, v: (14 + z * 40) * sc, amp: (8 + r() * 26) * sc, ph: r() * 6.28, f: 0.3 + r() * 0.6 }; });
+        key = w + 'x' + h; land = bakeSnowLand(w, h);
+        const r = rng(5), n = clamp(Math.round(w * h / 1700), 120, 640);
+        flakes = Array.from({ length: n }, () => {
+          const z = Math.pow(r(), 1.6), blur = z > 0.9;
+          return { x: r(), y: r(), z, blur, d: blur ? 20 + r() * 26 : 2.6 + z * 10 * (0.7 + r() * 0.6), a: blur ? 0.07 + r() * 0.06 : 0.3 + 0.55 * (0.4 + z * 0.6), v: 16 + z * 80, amp: 6 + r() * 22, ph: r() * 6.28, f: 0.35 + r() * 0.8 };
+        });
       }
-      vgrad(ctx, w, h, [[0, '#0b1424'], [0.7, '#172239'], [1, '#26324a']]);
+      const sc = h / 450, spr = soft();
+      ctx.imageSmoothingEnabled = true;
+      for (let i = 0; i < 2; i++) { const off = (t * (i ? 6 : 2.5) * sc) % w; ctx.globalAlpha = i ? 0.5 : 1; ctx.drawImage(sky, -off, 0, w, h * 0.75); ctx.drawImage(sky, w - off, 0, w, h * 0.75); }
+      ctx.globalAlpha = 1;
+      const moon = ctx.createRadialGradient(w * 0.72, h * 0.2, 0, w * 0.72, h * 0.2, h * 0.5); // the moon behind the cloud
+      moon.addColorStop(0, 'rgba(150,170,205,0.2)'); moon.addColorStop(1, 'rgba(150,170,205,0)');
+      ctx.fillStyle = moon; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(land, 0, h * 0.28, w, h * 0.72);
+      const gust = Math.sin(t * 0.17) * 0.6 + Math.sin(t * 0.53) * 0.25, m = 60 * sc;
       for (const f of flakes) {
-        const span = h + f.rad * 4, y = ((f.y * span + t * f.v) % span) - f.rad * 2, x = f.x * w + Math.sin(t * f.f + f.ph) * f.amp;
-        ctx.fillStyle = 'rgba(236,243,255,' + (0.4 + 0.55 * f.z).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(x, y, f.rad, 0, 6.2832); ctx.fill();
+        const d = f.d * sc, span = h + d * 2, y = ((f.y * span + t * f.v * sc) % span) - d, drift = (14 + 22 * gust) * sc * (0.3 + f.z);
+        let x = ((f.x * w + t * drift + Math.sin(t * f.f + f.ph) * f.amp * sc + m) % (w + 2 * m) + w + 2 * m) % (w + 2 * m) - m;
+        ctx.globalAlpha = f.a * (f.blur ? 1 : 0.55 + 0.45 * Math.sin(t * 1.7 + f.ph * 3) * 0.3 + 0.35);
+        ctx.drawImage(spr, x - d / 2, y - d / 2, d, d);
       }
+      ctx.globalAlpha = 1;
+      const mist = ctx.createLinearGradient(0, h * 0.7, 0, h); // low snow haze
+      mist.addColorStop(0, 'rgba(150,170,200,0)'); mist.addColorStop(1, 'rgba(150,170,200,' + (0.1 + 0.03 * Math.sin(t * 0.2)).toFixed(3) + ')');
+      ctx.fillStyle = mist; ctx.fillRect(0, h * 0.7, w, h * 0.3);
+      vignette(ctx, w, h, 0.4);
     };
   };
 
@@ -604,7 +721,7 @@
 
   const MAKERS = { aurora, stars, gradient, rain, snow, solid, image, reactive, time: timeOfDay, desert: desertDusk, sandstorm, desertmono: desertMono };
   // internal resolution as a share of the window: soft pictures need little, crisp particles more
-  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 1, sandstorm: 1, desertmono: 1 };
+  const SCALE = { aurora: 0.5, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 1, sandstorm: 1, desertmono: 1 };
   const FPS = { aurora: 20, gradient: 20, reactive: 20, stars: 24, rain: 30, snow: 30, solid: 0, image: 0, time: 20, desert: 20, sandstorm: 24, desertmono: 20 };
 
   const canvasSize = (win, kind, cssW, cssH) => {
