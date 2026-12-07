@@ -415,17 +415,11 @@
   };
   const desert = (look) => {
     const P = DESERT_LOOKS[look];
-    let key = '', pkey = '', bake = null, dust = null, motes = null, grit = null;
+    let key = '', bake = null, dust = null;
     return (ctx, w, h, t) => {
       const rw = clamp(Math.round(w * 0.45), 96, 420), rh = Math.max(54, Math.round(rw * h / w)), k = rw + 'x' + rh;
       if (key !== k) { key = k; bake = bakeDesert(P, rw, rh); }
       if (!dust) dust = bakeDust(P);
-      if (pkey !== w + 'x' + h) {
-        pkey = w + 'x' + h;
-        const r = rng(look === 'storm' ? 21 : 17), sc = h / 450;
-        motes = Array.from({ length: clamp(Math.round(w * h / 5000), 24, 130), }, () => ({ x: r(), y: 0.5 + 0.5 * Math.pow(r(), 0.8), len: (8 + r() * 26) * sc, v: 0.015 + r() * 0.05, a: 0.05 + r() * 0.15 }));
-        grit = Array.from({ length: P.grit ? clamp(Math.round(w * h / 1400), 90, 360) : 0 }, () => ({ x: r(), y: r(), len: (14 + r() * 44) * sc, v: 0.3 + r() * 0.8, a: 0.06 + r() * 0.2 }));
-      }
       const st = P.grit ? 0.55 + 0.35 * Math.sin(t * 0.22) : 0.12 + 0.05 * Math.sin(t * 0.3); // how much dust is in the air: it comes and goes
       // a slow drift of the whole picture, so the dunes are never quite still
       const sc2 = 1.07 + 0.03 * Math.sin(t * 0.045), dw = w * sc2, dh = h * sc2;
@@ -440,20 +434,6 @@
         ctx.drawImage(dust, -off, y, w, hh); ctx.drawImage(dust, w - off, y, w, hh);
       }
       ctx.globalAlpha = 1;
-      // sand lifting off the ground and streaming along it; nearer (lower) grains are bigger and faster
-      ctx.lineWidth = Math.max(1, h / 520);
-      const mc = look === 'mono' ? '225,225,230' : '235,185,125';
-      for (const m of motes) {
-        const near = (m.y - 0.5) * 2, x = ((m.x + t * m.v * (0.5 + near * 1.6) * (1 + st * 2)) % 1) * (w + m.len * 2) - m.len, y = m.y * h;
-        ctx.strokeStyle = 'rgba(' + mc + ',' + (m.a * (0.4 + near) * (1 + st)).toFixed(3) + ')';
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + m.len * (0.6 + near), y - m.len * 0.06); ctx.stroke();
-      }
-      if (P.grit) { // the storm: grit streaking across everything
-        for (const q of grit) {
-          const x = ((q.x + t * q.v * 0.5 * (0.6 + st)) % 1) * (w + q.len) - q.len, y = q.y * h + Math.sin(t * 0.7 + q.x * 9) * h * 0.01;
-          ctx.strokeStyle = 'rgba(' + mc + ',' + (q.a * st).toFixed(3) + ')'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + q.len, y + q.len * 0.1); ctx.stroke();
-        }
-      }
       vignette(ctx, w, h, 0.4);
     };
   };
