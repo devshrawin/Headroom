@@ -13,6 +13,7 @@ const fakeCtx = () => {
     get(t, k) {
       if (k === 'calls') return calls;
       if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+      if (k === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
       return (...a) => { calls[k] = (calls[k] || 0) + 1; };
     },
     set() { return true; },

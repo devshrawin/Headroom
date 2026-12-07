@@ -123,22 +123,88 @@
     }
   };
 
+  // Rain: a heavy, overcast evening. Slow cloud sheets under a hazy treeline and a wet dark ground; rain falls in three depths (fine and faint far
+  // away, long and bright up close) in gusts that change its slant and weight, with rings on the ground. Clouds, land and mist are made once per size.
+  const bakeRainClouds = () => {
+    const cw = 192, ch = 80, cv = makeCanvas(cw, ch), g = cv.getContext('2d'), img = g.createImageData(cw, ch), d = img.data;
+    for (let j = 0; j < ch; j++) {
+      const v = j / ch;
+      for (let i = 0; i < cw; i++) {
+        const n = fbm((i / cw) * 5, v * 2.4, 5, 5), c = smooth((n - 0.32) / 0.5), o = (j * cw + i) * 4;
+        const base = [lerp(12, 46, v), lerp(17, 56, v), lerp(25, 68, v)], k = 0.6 + 0.75 * c * (0.5 + 0.5 * v);
+        d[o] = base[0] * k; d[o + 1] = base[1] * k; d[o + 2] = base[2] * k; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return cv;
+  };
+  const bakeRainLand = (w, h) => {
+    const rw = clamp(Math.round(w * 0.5), 120, 480), rh = Math.max(40, Math.round(rw * h / w)), cv = makeCanvas(rw, rh), g = cv.getContext('2d');
+    const top = rh * 0.5; // the land fills the lower half
+    const ridge = (x, base, amp, f, rough, seed) => base + amp * (fbm(x * f + seed, 3.3, 3) - 0.5) * 2 + rough * (vnoise(x * 0.9 + seed, 1.7) - 0.5);
+    // distant hills in mist, then a nearer treeline, then wet ground
+    const layers = [[0.1, 8, 0.014, 0.4, 5, [30, 39, 51]], [0.28, 11, 0.02, 1.6, 17, [20, 27, 36]], [0.46, 8, 0.03, 3.4, 29, [11, 15, 21]]];
+    for (const [off, amp, f, rough, seed, c] of layers) {
+      for (let x = 0; x < rw; x++) {
+        const y = top + rh * off * 0.55 + ridge(x, 0, amp, f, rough, seed);
+        const gr = g.createLinearGradient(0, y, 0, y + rh * 0.4);
+        gr.addColorStop(0, rgba(c, 1)); gr.addColorStop(1, rgba(c.map((v) => v * 0.7), 1));
+        g.fillStyle = gr; g.fillRect(x, y, 1, rh - y);
+      }
+      const mist = g.createLinearGradient(0, top + rh * off * 0.55 - 6, 0, top + rh * off * 0.55 + rh * 0.22);
+      mist.addColorStop(0, 'rgba(90,108,126,0)'); mist.addColorStop(0.5, 'rgba(90,108,126,' + (0.42 - off * 0.5).toFixed(3) + ')'); mist.addColorStop(1, 'rgba(90,108,126,0)');
+      g.fillStyle = mist; g.fillRect(0, top + rh * off * 0.55 - 6, rw, rh * 0.3);
+    }
+    const ground = g.createLinearGradient(0, rh * 0.84, 0, rh); // wet ground: a faint sheen of the sky near the horizon, dark in front
+    ground.addColorStop(0, 'rgba(60,74,90,0.18)'); ground.addColorStop(1, 'rgba(6,8,12,0.85)');
+    g.fillStyle = ground; g.fillRect(0, rh * 0.84, rw, rh * 0.16);
+    return cv;
+  };
   const rain = () => {
-    let drops = null, key = '';
+    let key = '', clouds = null, land = null, drops = null, rings = null;
     return (ctx, w, h, t) => {
+      if (!clouds) clouds = bakeRainClouds();
       if (key !== w + 'x' + h) {
         key = w + 'x' + h;
-        const r = rng(3), n = clamp(Math.round(w * h / 5200), 50, 260), sc = h / 450;
-        drops = Array.from({ length: n }, () => ({ x: r(), y: r(), len: (9 + r() * 18) * sc, v: h * (0.75 + r() * 0.7), a: 0.18 + r() * 0.3 }));
+        land = bakeRainLand(w, h);
+        const r = rng(3), sc = h / 450, n = clamp(Math.round(w * h / 1000), 140, 1000);
+        drops = Array.from({ length: n }, () => { const z = Math.pow(r(), 1.5); return { x: r(), y: r(), z, len: (6 + z * 46) * sc * (0.7 + r() * 0.6), v: h * (0.9 + z * 1.7) * (0.85 + r() * 0.3), bin: Math.min(3, Math.floor(z * 4)) }; });
+        rings = Array.from({ length: clamp(Math.round(w / 11), 18, 80) }, () => ({ x: r(), y: 0.8 + r() * 0.2, ph: r(), sp: 0.9 + r() * 0.9, rr: (2 + r() * 6) * sc }));
       }
-      vgrad(ctx, w, h, [[0, '#080e18'], [0.65, '#101a28'], [1, '#1b2735']]);
-      ctx.lineWidth = Math.max(1, h / 520);
-      for (const d of drops) {
-        const span = h + d.len, y = ((d.y * span + t * d.v) % span) - d.len, x = d.x * w - (y / h) * h * 0.1;
-        ctx.strokeStyle = 'rgba(185,208,232,' + d.a.toFixed(3) + ')';
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - d.len * 0.12, y + d.len); ctx.stroke();
+      const sc = h / 450, gust = 0.09 + 0.05 * Math.sin(t * 0.21) + 0.02 * Math.sin(t * 0.93), weight = 0.78 + 0.22 * Math.sin(t * 0.13 + 1);
+      // two cloud sheets drifting at different speeds
+      const sky = h;
+      ctx.imageSmoothingEnabled = true;
+      for (let i = 0; i < 2; i++) {
+        const off = (t * (i ? 9 : 4) * sc) % w; ctx.globalAlpha = i ? 0.55 : 1;
+        ctx.drawImage(clouds, -off, 0, w, sky); ctx.drawImage(clouds, w - off, 0, w, sky);
       }
-      vgrad(ctx, w, h, [[0.6, 'rgba(120,150,180,0)'], [1, 'rgba(120,150,180,0.13)']]);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(land, 0, h * 0.34, w, h * 0.66); // the land begins low enough that the clouds reach down behind the hills
+      // the rain, in four depth bins: one stroke per bin keeps it cheap
+      const ALPHA = [0.07, 0.12, 0.2, 0.3], WIDTH = [1, 1, 1.3, 1.7];
+      for (let bin = 0; bin < 4; bin++) {
+        ctx.strokeStyle = 'rgba(190,206,226,' + (ALPHA[bin] * weight).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, WIDTH[bin] * sc);
+        ctx.beginPath();
+        for (const d of drops) {
+          if (d.bin !== bin) continue;
+          const span = h + d.len, y = ((d.y * span + t * d.v) % span) - d.len, x = d.x * (w + h * gust) - y * gust;
+          ctx.moveTo(x, y); ctx.lineTo(x - d.len * gust, y + d.len);
+        }
+        ctx.stroke();
+      }
+      // rings where the near rain lands
+      ctx.lineWidth = Math.max(1, sc * 0.9);
+      for (const q of rings) {
+        const p = (t * q.sp + q.ph) % 1, rr = q.rr * (0.3 + p * 1.5) * (0.5 + (q.y - 0.8) * 5);
+        ctx.strokeStyle = 'rgba(190,206,226,' + ((1 - p) * 0.2 * weight).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(q.x * w, q.y * h, rr, rr * 0.28, 0, 0, 6.2832); ctx.stroke();
+      }
+      // low mist drifting over the ground
+      const mist = ctx.createLinearGradient(0, h * 0.6, 0, h);
+      mist.addColorStop(0, 'rgba(110,130,150,0)'); mist.addColorStop(1, 'rgba(110,130,150,' + (0.1 + 0.04 * Math.sin(t * 0.17)).toFixed(3) + ')');
+      ctx.fillStyle = mist; ctx.fillRect(0, h * 0.6, w, h * 0.4);
+      vignette(ctx, w, h, 0.4);
     };
   };
 
@@ -243,71 +309,152 @@
     };
   };
 
-  // The desert: layered dune ridges under a huge dim sun, sand blowing off the crests. Three looks share one drawing: dusk (dark ochre and rust),
-  // sandstorm (a haze that builds and fades, grit streaking across) and mono (black and white only: a black sun with a pale halo).
-  // Every colour here is dark (the brightest are the sun and the crest lines, both thin or dim), so white text stays readable.
-  const DESERT_LOOKS = {
-    dusk: { sky: [[0, '#1b0e12'], [0.45, '#3d1c14'], [0.72, '#6b3414'], [1, '#7c4219']], layers: [[96, 52, 26], [74, 38, 20], [52, 26, 15], [34, 17, 12], [18, 9, 8]], crest: [210, 120, 52], sun: [150, 84, 34], glow: [255, 150, 70], sand: [230, 170, 110], haze: [120, 62, 26], storm: 0 },
-    storm: { sky: [[0, '#241510'], [0.5, '#4a2c1a'], [1, '#65401f']], layers: [[88, 56, 32], [68, 42, 25], [48, 31, 20], [32, 21, 15], [18, 12, 10]], crest: [190, 130, 70], sun: [120, 80, 45], glow: [210, 150, 90], sand: [225, 175, 120], haze: [110, 72, 40], storm: 1 },
-    mono: { sky: [[0, '#0c0c0d'], [0.5, '#222224'], [1, '#3a3a3c']], layers: [[78, 78, 80], [58, 58, 60], [40, 40, 42], [26, 26, 28], [12, 12, 13]], crest: [205, 205, 210], sun: [0, 0, 0], glow: [255, 255, 255], sand: [225, 225, 230], haze: [70, 70, 72], storm: 0, black: true },
+  // ---- value noise, for the realistic pictures (the desert and the rain) ----
+  // A fixed table of random numbers, smoothly interpolated. `px` makes it repeat every px cells across (so a cloud sheet can scroll without a seam).
+  const NOISE = (() => { const r = rng(1234), a = new Float32Array(65536); for (let i = 0; i < a.length; i++) a[i] = r(); return a; })();
+  const vnoise = (x, y, px) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const x0 = px ? ((xi % px) + px) % px : xi & 255, x1 = px ? (((xi + 1) % px) + px) % px : (xi + 1) & 255, y0 = yi & 255, y1 = (yi + 1) & 255;
+    const a = NOISE[y0 * 256 + x0], b = NOISE[y0 * 256 + x1], c = NOISE[y1 * 256 + x0], d = NOISE[y1 * 256 + x1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   };
-  // one row per ridge, far to near: where it sits (share of the height), how tall its waves are, how many there are, how fast it drifts
-  const DUNE_ROWS = [
-    { base: 0.58, amp: 0.035, f: 2.2, v: 0.012, ph: 0.4 }, { base: 0.64, amp: 0.05, f: 2.9, v: 0.02, ph: 2.1 }, { base: 0.72, amp: 0.07, f: 3.6, v: 0.032, ph: 4.0 },
-    { base: 0.82, amp: 0.09, f: 2.1, v: 0.05, ph: 5.2 }, { base: 0.93, amp: 0.11, f: 1.5, v: 0.08, ph: 1.0 },
-  ];
-  // the height of one ridge at u (0..1 across): an asymmetric wave, so each dune has a steep side and a long slope
-  const duneY = (row, u, t, h) => {
-    const a = u * row.f * 6.2832 + row.ph + t * row.v * 6.2832, s = Math.sin(a + 0.55 * Math.sin(a + 0.7));
-    return h * (row.base - row.amp * (0.62 * s + 0.28 * Math.sin(2.07 * a + 1.3) + 0.1 * Math.sin(4.1 * a + 0.4)));
+  const fbm = (x, y, oct, px) => {
+    let s = 0, a = 0.5, n = 0;
+    for (let i = 0; i < oct; i++) { s += a * vnoise(x, y, px); n += a; x *= 2; y = y * 2 + 7.3; a *= 0.5; if (px) px *= 2; }
+    return s / n;
+  };
+  const makeCanvas = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+
+  // ---- the desert: a real height field of dunes, ray-marched once into a small picture and then slowly panned, with sand blowing over it ----
+  // The ground is a sum of asymmetric waves (a gentle windward side and a steep lee side) bent by noise, so the crests are sinuous and uneven.
+  // Each pixel is lit by a low sun with soft shadows, hazed by distance and given fine ripples. The picture is made once per size (a fraction of a
+  // second), so a frame afterwards is just a scaled copy plus a few moving layers. Three looks share it: dusk, sandstorm and mono (a black sun).
+  // Everything is kept dark (the brightest part is pulled down), so white text stays readable.
+  const DESERT_LOOKS = {
+    dusk: { albedo: [0.8, 0.55, 0.34], sun: [1.0, 0.62, 0.3], sunK: 2.1, amb: [0.26, 0.15, 0.14], haze: [0.5, 0.26, 0.12], zen: [0.04, 0.025, 0.06], fog: 0.012, glow: 1, dust: [150, 96, 52], dustK: 0.1, grit: 0, mono: false },
+    storm: { albedo: [0.8, 0.55, 0.34], sun: [0.95, 0.66, 0.4], sunK: 0.7, amb: [0.36, 0.25, 0.18], haze: [0.43, 0.29, 0.17], zen: [0.2, 0.14, 0.1], fog: 0.05, glow: 0.35, dust: [150, 108, 70], dustK: 0.34, grit: 1, mono: false },
+    mono: { albedo: [0.8, 0.55, 0.34], sun: [1.0, 0.62, 0.3], sunK: 2.1, amb: [0.26, 0.15, 0.14], haze: [0.5, 0.26, 0.12], zen: [0.04, 0.025, 0.06], fog: 0.012, glow: 1.15, dust: [140, 140, 142], dustK: 0.1, grit: 0, mono: true },
+  };
+  const SUN_DIR = (() => { const x = 0.6, y = 0.09, z = 0.8, l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; })();
+  const LIGHT = (() => { const x = 0.82, y = 0.12, z = 0.56, l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; })(); // the light on the ground comes from further round the side than the sun's disc, so slopes catch it
+  const asym = (s) => Math.sin(s + 0.85 * Math.sin(s + 0.6)); // a wave with a steep side and a long slope
+  const terrain = (x, z) => {
+    const wa = (fbm(x * 0.018 + 3.1, z * 0.018 + 7.7, 2) - 0.5) * 7;
+    const s1 = (x * 0.8 + z * 0.6) * 0.34 + wa * 1.1, s2 = (x * -0.35 + z * 0.94) * 0.72 + wa * 1.5 + 2;
+    const amp = 0.55 + 0.9 * fbm(x * 0.012 + 11, z * 0.012 + 5, 2);
+    return amp * (1.5 * asym(s1) + 0.5 * asym(s2)) + 0.1 * vnoise(x * 1.3, z * 1.3);
+  };
+  const CAM_Y = 2.7;
+  const bakeDesert = (P, rw, rh) => {
+    const cv = makeCanvas(rw, rh), g = cv.getContext('2d'), img = g.createImageData(rw, rh), d = img.data;
+    const L = LIGHT, S = SUN_DIR, asp = rw / rh;
+    for (let j = 0; j < rh; j++) {
+      const v = (0.5 - (j + 0.5) / rh) * 2;
+      for (let i = 0; i < rw; i++) {
+        const u = (((i + 0.5) / rw) - 0.5) * 2 * asp;
+        let dx = u * 0.55, dy = v * 0.55 - 0.09, dz = 1;
+        const il = 1 / Math.hypot(dx, dy, dz); dx *= il; dy *= il; dz *= il;
+        const cs = dx * S[0] + dy * S[1] + dz * S[2];
+        let r, gg, b, hit = false, t = 0, px = 0, py = 0, pz = 0;
+        if (dy < 0.4) { // a ray that goes level, down or steeply up may meet the ground
+          let prev = 0.5; t = 1;
+          for (let n = 0; n < 110 && t < 260; n++) {
+            py = CAM_Y + dy * t;
+            if (dy > 0 && py > 4.2) break; // above every dune and still rising
+            const gap = py - terrain(dx * t, dz * t);
+            if (gap < 0) { // crossed the ground: settle between the last two steps
+              let lo = prev, hi = t;
+              for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (CAM_Y + dy * m - terrain(dx * m, dz * m) < 0) hi = m; else lo = m; }
+              t = (lo + hi) / 2; px = dx * t; py = CAM_Y + dy * t; pz = dz * t; hit = true; break;
+            }
+            prev = t; t += Math.max(0.1, Math.min(5, gap * 0.45));
+          }
+        }
+        if (hit) {
+          const e = 0.1 + t * 0.003, h0 = terrain(px, pz);
+          let hx = (terrain(px + e, pz) - h0) / e, hz = (terrain(px, pz + e) - h0) / e;
+          const rp = (px * 0.55 + pz * 0.83) * 3.4 + fbm(px * 0.1, pz * 0.1, 2) * 9, ra = 0.05 * Math.exp(-t / 55) * Math.cos(rp); // fine ripples, fading with distance
+          hx += ra * 0.55 * 3.4; hz += ra * 0.83 * 3.4;
+          const nl = 1 / Math.hypot(hx, 1, hz), nx = -hx * nl, ny = nl, nz = -hz * nl;
+          let sh = 1, mn = 1;
+          for (let k = 0, s = 0.3; k < 12; k++, s += 0.3 + s * 0.28) {
+            const qy = py + L[1] * s + 0.03, gap = qy - terrain(px + L[0] * s, pz + L[2] * s), m = gap / (0.14 * s + 0.06);
+            if (m < mn) mn = m;
+          }
+          sh = 0.22 + 0.78 * Math.max(0, Math.min(1, mn)); // shadows keep a little light so the shape of the ground still shows
+          const diff = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]) * sh, up = 0.5 + 0.5 * ny;
+          const grain = 0.88 + 0.24 * vnoise(px * 2.6, pz * 2.6) * Math.exp(-t / 70); // grains of sand: fine texture, fading with distance
+          r = P.albedo[0] * grain * (P.sun[0] * P.sunK * diff + P.amb[0] * up); gg = P.albedo[1] * grain * (P.sun[1] * P.sunK * diff + P.amb[1] * up); b = P.albedo[2] * grain * (P.sun[2] * P.sunK * diff + P.amb[2] * up);
+          const fog = 1 - Math.exp(-t * P.fog), glow = P.glow * (0.5 * Math.exp(-(1 - cs) * 14) + 0.1);
+          r += (P.haze[0] + glow * 0.9 - r) * fog; gg += (P.haze[1] + glow * 0.5 - gg) * fog; b += (P.haze[2] + glow * 0.22 - b) * fog;
+        } else { // the sky: dark overhead, a warm haze at the horizon, a wide dim sun
+          const k = Math.pow(Math.max(0, 1 - Math.max(dy, 0) * 3.2), 2.2), glow = P.glow * (1.0 * Math.exp(-(1 - cs) * 70) + 0.28 * Math.exp(-(1 - cs) * 9));
+          r = P.zen[0] + (P.haze[0] - P.zen[0]) * k + glow * 1.0; gg = P.zen[1] + (P.haze[1] - P.zen[1]) * k + glow * 0.58; b = P.zen[2] + (P.haze[2] - P.zen[2]) * k + glow * 0.26;
+          if (cs > 0.9984) { const e = Math.min(1, (cs - 0.9984) / 0.0004); if (P.mono) { r *= 1 - e; gg *= 1 - e; b *= 1 - e; } else { r += 0.35 * e; gg += 0.22 * e; b += 0.1 * e; } } // the sun's disc (black in the mono look)
+        }
+        // keep it dark: anything brighter than about .36 is folded down, so white text is always readable
+        let lum = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        if (lum > 0.34) { const f = (0.34 + (lum - 0.34) * 0.25) / lum; r *= f; gg *= f; b *= f; lum *= f; }
+        if (P.mono) { r = gg = b = lum; }
+        const o = (j * rw + i) * 4;
+        d[o] = Math.max(0, Math.min(255, r * 255)); d[o + 1] = Math.max(0, Math.min(255, gg * 255)); d[o + 2] = Math.max(0, Math.min(255, b * 255)); d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return cv;
+  };
+  // a soft, seamless dust sheet that scrolls across: dust blown over the dunes
+  const bakeDust = (P) => {
+    const cw = 160, ch = 64, cv = makeCanvas(cw, ch), g = cv.getContext('2d'), img = g.createImageData(cw, ch), d = img.data;
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const n = fbm((i / cw) * 4, (j / ch) * 1.6, 4, 4), a = Math.max(0, Math.min(1, (n - 0.38) / 0.4)), o = (j * cw + i) * 4;
+      d[o] = P.dust[0]; d[o + 1] = P.dust[1]; d[o + 2] = P.dust[2]; d[o + 3] = Math.round(a * a * (3 - 2 * a) * Math.sin(Math.PI * (j + 0.5) / ch) * 255);
+    }
+    g.putImageData(img, 0, 0);
+    return cv;
   };
   const desert = (look) => {
     const P = DESERT_LOOKS[look];
-    let key = '', crest = null, grit = null;
+    let key = '', pkey = '', bake = null, dust = null, motes = null, grit = null;
     return (ctx, w, h, t) => {
-      if (key !== w + 'x' + h) {
-        key = w + 'x' + h;
+      const rw = clamp(Math.round(w * 0.45), 96, 420), rh = Math.max(54, Math.round(rw * h / w)), k = rw + 'x' + rh;
+      if (key !== k) { key = k; bake = bakeDesert(P, rw, rh); }
+      if (!dust) dust = bakeDust(P);
+      if (pkey !== w + 'x' + h) {
+        pkey = w + 'x' + h;
         const r = rng(look === 'storm' ? 21 : 17), sc = h / 450;
-        crest = DUNE_ROWS.map((_, i) => Array.from({ length: i < 2 ? 6 : 14 }, () => ({ u: r(), v: 0.02 + r() * 0.05, len: (6 + r() * 16) * sc, lift: (1 + r() * 4) * sc, a: 0.1 + r() * 0.16 })));
-        grit = Array.from({ length: look === 'storm' ? clamp(Math.round(w * h / 1500), 80, 340) : 0 }, () => ({ x: r(), y: r(), len: (14 + r() * 40) * sc, v: 0.35 + r() * 0.9, a: 0.07 + r() * 0.22 }));
+        motes = Array.from({ length: clamp(Math.round(w * h / 5000), 24, 130), }, () => ({ x: r(), y: 0.5 + 0.5 * Math.pow(r(), 0.8), len: (8 + r() * 26) * sc, v: 0.015 + r() * 0.05, a: 0.05 + r() * 0.15 }));
+        grit = Array.from({ length: P.grit ? clamp(Math.round(w * h / 1400), 90, 360) : 0 }, () => ({ x: r(), y: r(), len: (14 + r() * 44) * sc, v: 0.3 + r() * 0.8, a: 0.06 + r() * 0.2 }));
       }
-      const st = P.storm ? 0.55 + 0.35 * Math.sin(t * 0.22) : 0; // storm strength: builds and fades, slowly
-      vgrad(ctx, w, h, P.sky);
-      // the sun: huge, low and dim (a black disc with a pale halo and a thin corona in the mono look)
-      const sx = w * 0.66, sy = h * 0.5, sr = Math.min(w, h) * 0.12, dim = 1 - 0.7 * st;
-      let g = ctx.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 4.2);
-      g.addColorStop(0, rgba(P.glow, (P.black ? 0.3 : 0.2) * dim)); g.addColorStop(1, rgba(P.glow, 0));
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = rgba(P.sun, (P.black ? 1 : 0.8) * dim); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.2832); ctx.fill();
-      if (P.black) { ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = Math.max(1, h / 300); ctx.beginPath(); ctx.arc(sx, sy, sr * 1.04, 0, 6.2832); ctx.stroke(); }
-      const step = Math.max(2, Math.round(w / 140));
-      for (let i = 0; i < DUNE_ROWS.length; i++) {
-        const row = DUNE_ROWS[i], c = P.layers[i], ys = [];
-        for (let x = 0; x <= w + step; x += step) ys.push(duneY(row, Math.min(1, x / w), t, h));
-        let top = h; for (const y of ys) if (y < top) top = y;
-        const fill = ctx.createLinearGradient(0, top, 0, h);
-        fill.addColorStop(0, rgba(c, 1)); fill.addColorStop(1, rgba(c.map((v) => v * 0.5), 1));
-        ctx.beginPath(); ctx.moveTo(0, h); ys.forEach((y, k) => ctx.lineTo(k * step, y)); ctx.lineTo(w + step, h); ctx.closePath();
-        ctx.fillStyle = fill; ctx.fill();
-        ctx.beginPath(); ys.forEach((y, k) => (k ? ctx.lineTo(k * step, y) : ctx.moveTo(0, y)));
-        ctx.strokeStyle = rgba(P.crest, 0.2 * (1 - i / 6)); ctx.lineWidth = Math.max(1, h / 380); ctx.stroke(); // the sunlit crest
-        // sand lifted off the crest by the wind
-        ctx.lineWidth = Math.max(1, h / 520);
-        for (const s of crest[i]) {
-          const u = (s.u + t * s.v) % 1, x = u * w, y = duneY(row, u, t, h) - s.lift;
-          ctx.strokeStyle = rgba(P.sand, s.a * (1 + st)); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s.len * (1 + st * 1.5), y - s.len * 0.12); ctx.stroke();
-        }
-        if (i === 1) { const hz = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.9), ha = 0.2 + 0.25 * st; hz.addColorStop(0, rgba(P.haze, 0)); hz.addColorStop(0.5, rgba(P.haze, ha)); hz.addColorStop(1, rgba(P.haze, 0)); ctx.fillStyle = hz; ctx.fillRect(0, h * 0.42, w, h * 0.48); } // haze between the far dunes and the near ones
+      const st = P.grit ? 0.55 + 0.35 * Math.sin(t * 0.22) : 0.12 + 0.05 * Math.sin(t * 0.3); // how much dust is in the air: it comes and goes
+      // a slow drift of the whole picture, so the dunes are never quite still
+      const sc2 = 1.07 + 0.03 * Math.sin(t * 0.045), dw = w * sc2, dh = h * sc2;
+      ctx.imageSmoothingEnabled = true;
+      ctx.filter = 'blur(' + Math.max(1, w / 420).toFixed(1) + 'px)'; // softens the stair-steps of the small picture
+      ctx.drawImage(bake, (w - dw) / 2 + w * 0.014 * Math.sin(t * 0.031), (h - dh) / 2 + h * 0.008 * Math.cos(t * 0.037), dw, dh);
+      ctx.filter = 'none';
+      // dust sheets
+      for (let i = 0; i < 2; i++) {
+        const sp = (i ? 0.07 : 0.035) * (1 + st), off = (t * sp * w) % w, y = h * (i ? 0.46 : 0.38), hh = h * (i ? 0.54 : 0.5);
+        ctx.globalAlpha = clamp(P.dustK * (0.6 + st * (i ? 1.3 : 0.9)), 0, 0.8) * (i ? 0.8 : 1);
+        ctx.drawImage(dust, -off, y, w, hh); ctx.drawImage(dust, w - off, y, w, hh);
       }
-      if (st > 0) { // the storm: a haze over everything, and grit streaking across
-        ctx.fillStyle = rgba(P.haze, st * 0.42); ctx.fillRect(0, 0, w, h);
-        ctx.lineWidth = Math.max(1, h / 480);
+      ctx.globalAlpha = 1;
+      // sand lifting off the ground and streaming along it; nearer (lower) grains are bigger and faster
+      ctx.lineWidth = Math.max(1, h / 520);
+      const mc = look === 'mono' ? '225,225,230' : '235,185,125';
+      for (const m of motes) {
+        const near = (m.y - 0.5) * 2, x = ((m.x + t * m.v * (0.5 + near * 1.6) * (1 + st * 2)) % 1) * (w + m.len * 2) - m.len, y = m.y * h;
+        ctx.strokeStyle = 'rgba(' + mc + ',' + (m.a * (0.4 + near) * (1 + st)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + m.len * (0.6 + near), y - m.len * 0.06); ctx.stroke();
+      }
+      if (P.grit) { // the storm: grit streaking across everything
         for (const q of grit) {
           const x = ((q.x + t * q.v * 0.5 * (0.6 + st)) % 1) * (w + q.len) - q.len, y = q.y * h + Math.sin(t * 0.7 + q.x * 9) * h * 0.01;
-          ctx.strokeStyle = rgba(P.sand, q.a * st); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + q.len, y + q.len * 0.1); ctx.stroke();
+          ctx.strokeStyle = 'rgba(' + mc + ',' + (q.a * st).toFixed(3) + ')'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + q.len, y + q.len * 0.1); ctx.stroke();
         }
       }
-      vignette(ctx, w, h, 0.35);
+      vignette(ctx, w, h, 0.4);
     };
   };
   const desertDusk = () => desert('dusk'), sandstorm = () => desert('storm'), desertMono = () => desert('mono');
