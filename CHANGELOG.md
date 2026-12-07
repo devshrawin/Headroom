@@ -2,6 +2,11 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
+## 2.2.2 — 2026-12-07
+
+### Fixed
+- **ChatGPT header haze**: a pale fade along the top of the page (its header overlay, with slightly rounded corners and a colour that is not exactly the page colour) stayed white over a dark sky and hid the header text. Pale gradient or soft-shadow overlays touching the top edge are now cleared like other header strips.
+
 ## 2.2.1 — 2026-12-05
 
 ### Added
