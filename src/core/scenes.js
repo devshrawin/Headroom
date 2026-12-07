@@ -1,4 +1,4 @@
-// Backgrounds drawn on a plain 2D canvas: aurora, starfield, gradient, rain, snow, a solid colour, your own image, and the one that
+// Backgrounds drawn on a plain 2D canvas: aurora, starfield, the desert (dusk, sandstorm, mono), gradient, rain, snow, a solid colour, your own image, and the one that
 // follows how much of your limit is used. They ride on the weather sky exactly like the fluid does: weather-sky.js keeps clearing the page
 // backdrops, deciding the text colour and cleaning up, and this module only draws the picture behind the page.
 //
@@ -243,10 +243,79 @@
     };
   };
 
-  const MAKERS = { aurora, stars, gradient, rain, snow, solid, image, reactive, time: timeOfDay };
+  // The desert: layered dune ridges under a huge dim sun, sand blowing off the crests. Three looks share one drawing: dusk (dark ochre and rust),
+  // sandstorm (a haze that builds and fades, grit streaking across) and mono (black and white only: a black sun with a pale halo).
+  // Every colour here is dark (the brightest are the sun and the crest lines, both thin or dim), so white text stays readable.
+  const DESERT_LOOKS = {
+    dusk: { sky: [[0, '#1b0e12'], [0.45, '#3d1c14'], [0.72, '#6b3414'], [1, '#7c4219']], layers: [[96, 52, 26], [74, 38, 20], [52, 26, 15], [34, 17, 12], [18, 9, 8]], crest: [210, 120, 52], sun: [150, 84, 34], glow: [255, 150, 70], sand: [230, 170, 110], haze: [120, 62, 26], storm: 0 },
+    storm: { sky: [[0, '#241510'], [0.5, '#4a2c1a'], [1, '#65401f']], layers: [[88, 56, 32], [68, 42, 25], [48, 31, 20], [32, 21, 15], [18, 12, 10]], crest: [190, 130, 70], sun: [120, 80, 45], glow: [210, 150, 90], sand: [225, 175, 120], haze: [110, 72, 40], storm: 1 },
+    mono: { sky: [[0, '#0c0c0d'], [0.5, '#222224'], [1, '#3a3a3c']], layers: [[78, 78, 80], [58, 58, 60], [40, 40, 42], [26, 26, 28], [12, 12, 13]], crest: [205, 205, 210], sun: [0, 0, 0], glow: [255, 255, 255], sand: [225, 225, 230], haze: [70, 70, 72], storm: 0, black: true },
+  };
+  // one row per ridge, far to near: where it sits (share of the height), how tall its waves are, how many there are, how fast it drifts
+  const DUNE_ROWS = [
+    { base: 0.58, amp: 0.035, f: 2.2, v: 0.012, ph: 0.4 }, { base: 0.64, amp: 0.05, f: 2.9, v: 0.02, ph: 2.1 }, { base: 0.72, amp: 0.07, f: 3.6, v: 0.032, ph: 4.0 },
+    { base: 0.82, amp: 0.09, f: 2.1, v: 0.05, ph: 5.2 }, { base: 0.93, amp: 0.11, f: 1.5, v: 0.08, ph: 1.0 },
+  ];
+  // the height of one ridge at u (0..1 across): an asymmetric wave, so each dune has a steep side and a long slope
+  const duneY = (row, u, t, h) => {
+    const a = u * row.f * 6.2832 + row.ph + t * row.v * 6.2832, s = Math.sin(a + 0.55 * Math.sin(a + 0.7));
+    return h * (row.base - row.amp * (0.62 * s + 0.28 * Math.sin(2.07 * a + 1.3) + 0.1 * Math.sin(4.1 * a + 0.4)));
+  };
+  const desert = (look) => {
+    const P = DESERT_LOOKS[look];
+    let key = '', crest = null, grit = null;
+    return (ctx, w, h, t) => {
+      if (key !== w + 'x' + h) {
+        key = w + 'x' + h;
+        const r = rng(look === 'storm' ? 21 : 17), sc = h / 450;
+        crest = DUNE_ROWS.map((_, i) => Array.from({ length: i < 2 ? 6 : 14 }, () => ({ u: r(), v: 0.02 + r() * 0.05, len: (6 + r() * 16) * sc, lift: (1 + r() * 4) * sc, a: 0.1 + r() * 0.16 })));
+        grit = Array.from({ length: look === 'storm' ? clamp(Math.round(w * h / 1500), 80, 340) : 0 }, () => ({ x: r(), y: r(), len: (14 + r() * 40) * sc, v: 0.35 + r() * 0.9, a: 0.07 + r() * 0.22 }));
+      }
+      const st = P.storm ? 0.55 + 0.35 * Math.sin(t * 0.22) : 0; // storm strength: builds and fades, slowly
+      vgrad(ctx, w, h, P.sky);
+      // the sun: huge, low and dim (a black disc with a pale halo and a thin corona in the mono look)
+      const sx = w * 0.66, sy = h * 0.5, sr = Math.min(w, h) * 0.12, dim = 1 - 0.7 * st;
+      let g = ctx.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 4.2);
+      g.addColorStop(0, rgba(P.glow, (P.black ? 0.3 : 0.2) * dim)); g.addColorStop(1, rgba(P.glow, 0));
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = rgba(P.sun, (P.black ? 1 : 0.8) * dim); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.2832); ctx.fill();
+      if (P.black) { ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = Math.max(1, h / 300); ctx.beginPath(); ctx.arc(sx, sy, sr * 1.04, 0, 6.2832); ctx.stroke(); }
+      const step = Math.max(2, Math.round(w / 140));
+      for (let i = 0; i < DUNE_ROWS.length; i++) {
+        const row = DUNE_ROWS[i], c = P.layers[i], ys = [];
+        for (let x = 0; x <= w + step; x += step) ys.push(duneY(row, Math.min(1, x / w), t, h));
+        let top = h; for (const y of ys) if (y < top) top = y;
+        const fill = ctx.createLinearGradient(0, top, 0, h);
+        fill.addColorStop(0, rgba(c, 1)); fill.addColorStop(1, rgba(c.map((v) => v * 0.5), 1));
+        ctx.beginPath(); ctx.moveTo(0, h); ys.forEach((y, k) => ctx.lineTo(k * step, y)); ctx.lineTo(w + step, h); ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.beginPath(); ys.forEach((y, k) => (k ? ctx.lineTo(k * step, y) : ctx.moveTo(0, y)));
+        ctx.strokeStyle = rgba(P.crest, 0.2 * (1 - i / 6)); ctx.lineWidth = Math.max(1, h / 380); ctx.stroke(); // the sunlit crest
+        // sand lifted off the crest by the wind
+        ctx.lineWidth = Math.max(1, h / 520);
+        for (const s of crest[i]) {
+          const u = (s.u + t * s.v) % 1, x = u * w, y = duneY(row, u, t, h) - s.lift;
+          ctx.strokeStyle = rgba(P.sand, s.a * (1 + st)); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s.len * (1 + st * 1.5), y - s.len * 0.12); ctx.stroke();
+        }
+        if (i === 1) { const hz = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.9), ha = 0.2 + 0.25 * st; hz.addColorStop(0, rgba(P.haze, 0)); hz.addColorStop(0.5, rgba(P.haze, ha)); hz.addColorStop(1, rgba(P.haze, 0)); ctx.fillStyle = hz; ctx.fillRect(0, h * 0.42, w, h * 0.48); } // haze between the far dunes and the near ones
+      }
+      if (st > 0) { // the storm: a haze over everything, and grit streaking across
+        ctx.fillStyle = rgba(P.haze, st * 0.42); ctx.fillRect(0, 0, w, h);
+        ctx.lineWidth = Math.max(1, h / 480);
+        for (const q of grit) {
+          const x = ((q.x + t * q.v * 0.5 * (0.6 + st)) % 1) * (w + q.len) - q.len, y = q.y * h + Math.sin(t * 0.7 + q.x * 9) * h * 0.01;
+          ctx.strokeStyle = rgba(P.sand, q.a * st); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + q.len, y + q.len * 0.1); ctx.stroke();
+        }
+      }
+      vignette(ctx, w, h, 0.35);
+    };
+  };
+  const desertDusk = () => desert('dusk'), sandstorm = () => desert('storm'), desertMono = () => desert('mono');
+
+  const MAKERS = { aurora, stars, gradient, rain, snow, solid, image, reactive, time: timeOfDay, desert: desertDusk, sandstorm, desertmono: desertMono };
   // internal resolution as a share of the window: soft pictures need little, crisp particles more
-  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4 };
-  const FPS = { aurora: 20, gradient: 20, reactive: 20, stars: 24, rain: 30, snow: 30, solid: 0, image: 0, time: 20 };
+  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 0.5, sandstorm: 0.5, desertmono: 0.5 };
+  const FPS = { aurora: 20, gradient: 20, reactive: 20, stars: 24, rain: 30, snow: 30, solid: 0, image: 0, time: 20, desert: 20, sandstorm: 24, desertmono: 20 };
 
   const canvasSize = (win, kind, cssW, cssH) => {
     const k = (SCALE[kind] || 0.5) * Math.min(1, win.devicePixelRatio || 1);

@@ -7,6 +7,7 @@ All notable changes to Headroom. Versions follow `manifest.json`.
 ### Added
 - **Fluid, light** (Settings → Appearance → Calm): the cursor-following fluid on a white page, in soft tints that are never darker than the dark text can read against. The page text turns dark. No glow, so it is lighter on the GPU than the dark Fluid.
 - **Fluid, mono** and **Fluid, light mono**: the same fluid in black and white only, on black or on white.
+- **Desert**, **Sandstorm** and **Desert, mono**: dark dunes under a huge dim sun with sand blowing off the crests; the same dunes in a storm that builds and fades; and a black-and-white version with a black sun. Drawn on the page, no network, kept dark so the text stays white.
 
 ## 2.2.0 — 2026-12-04
 

@@ -31,7 +31,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('the background list: every id is unique, scene ones are exactly what scenes.js can draw (plus the sky and the fluid)', () => {
   assert.equal(new Set(AM.BG_IDS).size, AM.BG_IDS.length);
-  assert.deepEqual([...AM.BG_SCENES].sort(), ['aurora', 'gradient', 'image', 'rain', 'reactive', 'snow', 'solid', 'stars']);
+  assert.deepEqual([...AM.BG_SCENES].sort(), ['aurora', 'desert', 'desertmono', 'gradient', 'image', 'rain', 'reactive', 'sandstorm', 'snow', 'solid', 'stars']);
   for (const id of AM.BG_SCENES) assert.ok(AM.Scenes.kinds.includes(id), id + ' has a drawing');
   for (const id of ['sky', 'fluid', 'time']) assert.ok(AM.BG_IDS.includes(id));
   for (const x of AM.BG_STYLES) assert.ok(x.name && x.desc && ['Live', 'Calm', 'Smart', 'Yours'].includes(x.group), x.id);

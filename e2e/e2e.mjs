@@ -212,7 +212,7 @@ try {
       return lab.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); return +(sum / (d.length / 4)).toFixed(1); }, b64);
     };
     out.scenes = {};
-    for (const id of ['aurora', 'stars', 'gradient', 'rain', 'snow', 'solid', 'reactive', 'image', 'time', 'fluid', 'sky']) {
+    for (const id of ['aurora', 'stars', 'gradient', 'rain', 'snow', 'desert', 'sandstorm', 'desertmono', 'solid', 'reactive', 'image', 'time', 'fluid', 'sky']) {
       await set({ weather: true, weatherStyle: id });
       if (!['sky', 'time'].includes(id)) { await page.waitForSelector('canvas[data-headroom="' + id + '"]', { state: 'attached', timeout: 12000 }).catch(() => {}); await page.waitForTimeout(800); } // the first mount of a renderer waits for it to be injected
       out.scenes[id] = { ...(await look()), mean: await mean() };

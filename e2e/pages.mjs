@@ -203,7 +203,7 @@ try {
       await reset({ weatherStyle: 'sky' });
       await optionsAt('weather');
       const styles = await page.evaluate(() => [...globalThis.Headroom.BG_IDS]);
-      const want = ['sky', 'time', 'aurora', 'stars', 'gradient', 'rain', 'snow', 'fluid', 'fluidlight', 'fluidmono', 'fluidlightmono', 'reactive', 'solid', 'image'];
+      const want = ['sky', 'time', 'aurora', 'stars', 'gradient', 'rain', 'snow', 'desert', 'sandstorm', 'desertmono', 'fluid', 'fluidlight', 'fluidmono', 'fluidlightmono', 'reactive', 'solid', 'image'];
       eq(styles, want, 'the background list');
       eq(await page.locator('label.bgopt').count(), want.length, 'tiles');
       // a live preview on every tile that is not a CSS picture
