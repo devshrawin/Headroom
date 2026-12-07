@@ -419,10 +419,160 @@
     g.putImageData(img, 0, 0);
     return cv;
   };
+  // ---- the desert on the graphics card: the same dunes, ray-marched per pixel at the screen's own resolution ----
+  // The ground is drawn once per size into a texture (a fraction of a second on a GPU); every frame after that only pans it and lays the dust over.
+  // Small canvases (the previews in Settings) and any machine without WebGL use the CPU picture above instead.
+  const GL_VERT = 'attribute vec2 a; varying vec2 v; void main(){ v = a * 0.5 + 0.5; gl_Position = vec4(a, 0.0, 1.0); }';
+  const GL_NOISE = `
+    float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+    float fbm2(vec2 p){ return (vnoise(p) * 0.5 + vnoise(p * 2.0 + 7.3) * 0.25) / 0.75; }
+    float fbm4(vec2 p){ float s = 0.0, a = 0.5, n = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); n += a; p = p * 2.0 + 7.3; a *= 0.5; } return s / n; }`;
+  const GL_GROUND = `
+    precision highp float;
+    varying vec2 v;
+    uniform vec2 uRes;
+    uniform vec3 uAlbedo, uSun, uAmb, uHaze, uZen;
+    uniform float uSunK, uFog, uGlow, uMono;
+    ${GL_NOISE}
+    float asym(float s){ return sin(s + 0.85 * sin(s + 0.6)); }
+    float terrain(vec2 p){
+      float wa = (fbm2(p * 0.018 + vec2(3.1, 7.7)) - 0.5) * 7.0;
+      float s1 = dot(p, vec2(0.8, 0.6)) * 0.34 + wa * 1.1, s2 = dot(p, vec2(-0.35, 0.94)) * 0.72 + wa * 1.5 + 2.0;
+      float amp = 0.55 + 0.9 * fbm2(p * 0.012 + vec2(11.0, 5.0));
+      return amp * (1.5 * asym(s1) + 0.5 * asym(s2)) + 0.1 * vnoise(p * 1.3);
+    }
+    const float CAM = 2.7;
+    void main(){
+      vec3 L = normalize(vec3(0.82, 0.12, 0.56)), S = normalize(vec3(0.6, 0.09, 0.8));
+      float asp = uRes.x / uRes.y;
+      vec3 d = normalize(vec3((v.x - 0.5) * 2.0 * asp * 0.55, (v.y - 0.5) * 2.0 * 0.55 - 0.09, 1.0));
+      float cs = dot(d, S);
+      vec3 col;
+      bool hit = false; float t = 1.0, prev = 0.5; vec3 p = vec3(0.0);
+      if (d.y < 0.4) {
+        for (int n = 0; n < 150; n++) {
+          if (t >= 300.0) break;
+          float py = CAM + d.y * t;
+          if (d.y > 0.0 && py > 4.2) break;
+          float gap = py - terrain(d.xz * t);
+          if (gap < 0.0) {
+            float lo = prev, hi = t;
+            for (int k = 0; k < 7; k++) { float m = (lo + hi) * 0.5; if (CAM + d.y * m - terrain(d.xz * m) < 0.0) hi = m; else lo = m; }
+            t = (lo + hi) * 0.5; p = vec3(d.x * t, CAM + d.y * t, d.z * t); hit = true; break;
+          }
+          prev = t; t += max(0.1 + t * 0.012, min(8.0, gap * 0.5));
+        }
+      }
+      if (hit) {
+        float e = 0.08 + t * 0.002, h0 = terrain(p.xz);
+        float hx = (terrain(p.xz + vec2(e, 0.0)) - h0) / e, hz = (terrain(p.xz + vec2(0.0, e)) - h0) / e;
+        float rp = dot(p.xz, vec2(0.55, 0.83)) * 3.4 + fbm2(p.xz * 0.1) * 9.0, ra = 0.05 * exp(-t / 55.0) * cos(rp);
+        hx += ra * 0.55 * 3.4; hz += ra * 0.83 * 3.4;
+        vec3 n = normalize(vec3(-hx, 1.0, -hz));
+        float mn = 1.0, s = 0.3;
+        for (int k = 0; k < 14; k++) {
+          float gap = (p.y + L.y * s + 0.03) - terrain(p.xz + L.xz * s);
+          mn = min(mn, gap / (0.14 * s + 0.06)); s += 0.3 + s * 0.28;
+        }
+        float sh = 0.22 + 0.78 * clamp(mn, 0.0, 1.0);
+        float diff = max(0.0, dot(n, L)) * sh, up = 0.5 + 0.5 * n.y;
+        float grain = 0.88 + 0.24 * vnoise(p.xz * 2.6) * exp(-t / 70.0) + 0.1 * (vnoise(p.xz * 21.0) - 0.5) * exp(-t / 28.0); // grains of sand
+        col = uAlbedo * grain * (uSun * uSunK * diff + uAmb * up);
+        float fog = 1.0 - exp(-t * uFog), glow = uGlow * (0.5 * exp(-(1.0 - cs) * 14.0) + 0.1);
+        col += (uHaze + glow * vec3(0.9, 0.5, 0.22) - col) * fog;
+      } else {
+        float k = pow(max(0.0, 1.0 - max(d.y, 0.0) * 3.2), 2.2), glow = uGlow * (1.0 * exp(-(1.0 - cs) * 70.0) + 0.28 * exp(-(1.0 - cs) * 9.0));
+        col = uZen + (uHaze - uZen) * k + glow * vec3(1.0, 0.58, 0.26);
+        float disc = 1.0 - smoothstep(0.058, 0.0605, length(d.xy / d.z - S.xy / S.z)); // a round disc on screen
+        if (uMono > 0.5) col *= 1.0 - disc; else col += vec3(0.35, 0.22, 0.1) * disc;
+      }
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      if (lum > 0.34) { float f = (0.34 + (lum - 0.34) * 0.25) / lum; col *= f; lum *= f; }
+      if (uMono > 0.5) col = vec3(lum);
+      col += (hash(gl_FragCoord.xy) - 0.5) / 255.0; // dither: no banding in the slow gradients
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }`;
+  const GL_COMPOSE = `
+    precision highp float;
+    varying vec2 v;
+    uniform sampler2D uTex;
+    uniform float uT, uSt, uDustK;
+    uniform vec3 uDust;
+    ${GL_NOISE}
+    void main(){
+      float sc = 1.07 + 0.03 * sin(uT * 0.045);
+      vec2 q = (v - 0.5) / sc + 0.5 + vec2(0.014 * sin(uT * 0.031), 0.008 * cos(uT * 0.037)) / sc;
+      vec3 c = texture2D(uTex, q).rgb;
+      for (int i = 0; i < 2; i++) { // two dust sheets drifting at different speeds
+        float fi = float(i), sp = (0.035 + 0.035 * fi) * (1.0 + uSt);
+        float cy = 0.37 - 0.1 * fi, hh = 0.26 + 0.02 * fi;
+        float mask = sin(3.14159 * clamp((v.y - (cy - hh)) / (2.0 * hh), 0.0, 1.0));
+        float n = fbm4(vec2(v.x * 4.0 * (1.0 + 0.3 * fi) + uT * sp * 4.0, v.y * 1.6 * (1.0 + fi * 0.5) + 3.0 * fi));
+        float a = smoothstep(0.38, 0.78, n) * mask * clamp(uDustK * (0.6 + uSt * (0.9 + 0.4 * fi)), 0.0, 0.8) * (1.0 - 0.2 * fi);
+        c = mix(c, uDust, a);
+      }
+      gl_FragColor = vec4(c, 1.0);
+    }`;
+  const makeDesertGL = (P) => {
+    const cv = makeCanvas(2, 2);
+    const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    if (!gl) throw new Error('no webgl');
+    const G = { cv, lost: false };
+    cv.addEventListener('webglcontextlost', (e) => { G.lost = true; if (e.preventDefault) e.preventDefault(); });
+    const compile = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
+    const program = (fs) => {
+      const pr = gl.createProgram(); gl.attachShader(pr, compile(gl.VERTEX_SHADER, GL_VERT)); gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, fs));
+      gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
+      return pr;
+    };
+    const ground = program(GL_GROUND), compose = program(GL_COMPOSE);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one triangle that covers the screen
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const u = (pr, n) => gl.getUniformLocation(pr, n);
+    let tex = null, fbo = null, W = 0, H = 0;
+    G.render = (w, h, t, st) => {
+      if (w !== W || h !== H) {
+        W = w; H = h; cv.width = w; cv.height = h;
+        if (tex) { gl.deleteTexture(tex); gl.deleteFramebuffer(fbo); }
+        tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+        fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.viewport(0, 0, w, h); gl.useProgram(ground);
+        gl.uniform2f(u(ground, 'uRes'), w, h);
+        gl.uniform3fv(u(ground, 'uAlbedo'), P.albedo); gl.uniform3fv(u(ground, 'uSun'), P.sun); gl.uniform3fv(u(ground, 'uAmb'), P.amb);
+        gl.uniform3fv(u(ground, 'uHaze'), P.haze); gl.uniform3fv(u(ground, 'uZen'), P.zen);
+        gl.uniform1f(u(ground, 'uSunK'), P.sunK); gl.uniform1f(u(ground, 'uFog'), P.fog); gl.uniform1f(u(ground, 'uGlow'), P.glow); gl.uniform1f(u(ground, 'uMono'), P.mono ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(compose);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u(compose, 'uTex'), 0);
+      gl.uniform1f(u(compose, 'uT'), t); gl.uniform1f(u(compose, 'uSt'), st); gl.uniform1f(u(compose, 'uDustK'), P.dustK);
+      gl.uniform3f(u(compose, 'uDust'), P.dust[0] / 255, P.dust[1] / 255, P.dust[2] / 255);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return cv;
+    };
+    G.destroy = () => { try { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch {} };
+    return G;
+  };
   const desert = (look) => {
     const P = DESERT_LOOKS[look];
-    let key = '', lo = null, hi = null, dust = null;
-    return (ctx, w, h, t, env) => {
+    let key = '', lo = null, hi = null, dust = null, G = null, glOff = false;
+    const fn = (ctx, w, h, t, env) => {
+      if (!glOff && w * h >= 300000) { // a full-size background: draw it on the graphics card, at the screen's own resolution
+        try {
+          if (!G) G = makeDesertGL(P);
+          if (G.lost) throw new Error('lost');
+          const st0 = P.grit ? 0.55 + 0.35 * Math.sin(t * 0.22) : 0.12 + 0.05 * Math.sin(t * 0.3);
+          ctx.drawImage(G.render(w, h, t, st0), 0, 0, w, h);
+          vignette(ctx, w, h, 0.4);
+          return;
+        } catch (e) { glOff = true; try { console.warn('[Headroom] desert gl', e && e.message); } catch {} if (G) { G.destroy(); G = null; } } // no WebGL, or it failed: the picture below
+      }
       const rw = clamp(Math.round(w * 0.58), 160, 840), rh = Math.max(54, Math.round(rw * h / w)), k = rw + 'x' + rh;
       if (key !== k) {
         key = k;
@@ -447,12 +597,14 @@
       ctx.globalAlpha = 1;
       vignette(ctx, w, h, 0.4);
     };
+    fn.destroy = () => { if (G) { G.destroy(); G = null; } };
+    return fn;
   };
   const desertDusk = () => desert('dusk'), sandstorm = () => desert('storm'), desertMono = () => desert('mono');
 
   const MAKERS = { aurora, stars, gradient, rain, snow, solid, image, reactive, time: timeOfDay, desert: desertDusk, sandstorm, desertmono: desertMono };
   // internal resolution as a share of the window: soft pictures need little, crisp particles more
-  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 0.75, sandstorm: 0.75, desertmono: 0.75 };
+  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 1, sandstorm: 1, desertmono: 1 };
   const FPS = { aurora: 20, gradient: 20, reactive: 20, stars: 24, rain: 30, snow: 30, solid: 0, image: 0, time: 20, desert: 20, sandstorm: 24, desertmono: 20 };
 
   const canvasSize = (win, kind, cssW, cssH) => {
@@ -523,6 +675,7 @@
       destroy() {
         if (destroyed) return;
         destroyed = true; stop();
+        if (draw.destroy) draw.destroy();
         win.clearInterval(fitTimer); win.clearTimeout(resizeT);
         win.removeEventListener('resize', onWinResize);
         doc.removeEventListener('visibilitychange', onVis);
@@ -573,7 +726,7 @@
     render(performance.now()); kick();
     return {
       set(o) { Object.assign(env, o); render(performance.now()); },
-      destroy() { destroyed = true; if (raf) win.cancelAnimationFrame(raf); if (io) io.disconnect(); doc.removeEventListener('visibilitychange', onVis); },
+      destroy() { destroyed = true; if (draw.destroy) draw.destroy(); if (raf) win.cancelAnimationFrame(raf); if (io) io.disconnect(); doc.removeEventListener('visibilitychange', onVis); },
     };
   }
 
