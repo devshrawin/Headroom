@@ -9,6 +9,7 @@ All notable changes to Headroom. Versions follow `manifest.json`.
 - **New logo**: a bold H on cream whose crossbar is the usage bar, part filled in orange. Drawn as a vector and rendered at each toolbar size. Store icon, tile and marquee rebuilt. Other options are in `docs/logo-options/`.
 
 ### Fixed
+- **Dark text left on dark backgrounds** (claude.ai: the model row under the message box, "Recent artifacts", "View all"): sites that keep their styles in CSS layers and mark text colours `!important` beat Headroom's white-text rule. Its text colour and background-clearing rules now live in a layer of their own that comes first, so nothing but an inline style can override them.
 - **ChatGPT header haze**: a pale fade along the top of the page (its header overlay, with slightly rounded corners and a colour that is not exactly the page colour) stayed white over a dark sky and hid the header text. Pale gradient or soft-shadow overlays touching the top edge are now cleared like other header strips.
 
 ## 2.2.1 — 2026-12-05

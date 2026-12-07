@@ -537,7 +537,7 @@ void main(){
     const MARK = 'data-hr-sky';
     const sheet = doc.createElement('style');
     sheet.setAttribute('data-headroom', 'weather');
-    sheet.textContent = ':root [' + MARK + '][' + MARK + ']{background-color:transparent !important;background-image:none !important}'
+    const BASE_CSS = ':root [' + MARK + '][' + MARK + ']{background-color:transparent !important;background-image:none !important}'
       + ':root [' + MARK + '][' + MARK + ']::before,:root [' + MARK + '][' + MARK + ']::after{background:none !important}'
       // Text straight on the sky takes the ink of the moment: near-black on a light sky, white on a dark one (see decideInk).
       // Islands, the elements that keep a background of their own (the message box, cards, code, menus, buttons, bubbles),
@@ -545,7 +545,16 @@ void main(){
       + ':root[data-hr-ink=dark]{--hr-ink:rgb(18,19,23)}:root[data-hr-ink=light]{--hr-ink:rgb(254,254,253)}'
       + ':root[data-hr-ink] body :not([data-hr-island]):not([data-hr-island] *){color:var(--hr-ink) !important}'
       + ':root[data-hr-ink] body :not([data-hr-island]):not([data-hr-island] *)::placeholder{color:var(--hr-ink) !important;opacity:.7 !important}';
+    sheet.textContent = BASE_CSS;
     (doc.head || rootEl).appendChild(sheet);
+    // A site that keeps its styles in CSS layers and marks text colours or backgrounds !important (claude.ai: "!text-secondary") beats any
+    // unlayered !important rule, ours included. For !important declarations the EARLIEST layer wins, so the same rules are also sent in a
+    // layer of our own that sits first in the document (a <style> placed before <head>), where nothing but an inline style can override them.
+    const lsheet = doc.createElement('style');
+    lsheet.setAttribute('data-headroom', 'weather-layer');
+    const layerCss = (css) => { lsheet.textContent += '@layer headroom-first{' + css + '}'; };
+    layerCss(BASE_CSS);
+    rootEl.insertBefore(lsheet, doc.head || rootEl.firstChild);
     let destroyed = false;
     // ---- islands: elements that keep a background of their own (see the ink rule above) ----
     const ISLAND = 'data-hr-island';
@@ -691,7 +700,7 @@ void main(){
     const FROST = 'data-hr-frost';
     let frost = !!opts.frost;
     const FROST_RULE = ':root[data-hr-frost-on] [' + MARK + '][' + FROST + ']:not(:has(' + OVERLAY_SEL + ')){-webkit-backdrop-filter:blur(12px) !important;backdrop-filter:blur(12px) !important}';
-    sheet.textContent += FROST_RULE;
+    sheet.textContent += FROST_RULE; layerCss(FROST_RULE);
     const applyFrost = () => { if (frost) rootEl.setAttribute('data-hr-frost-on', ''); else rootEl.removeAttribute('data-hr-frost-on'); };
     applyFrost();
     const edgeTouch = (r, vh) => r.top <= 3 || r.bottom >= vh - 3;
@@ -794,9 +803,10 @@ void main(){
     const HALO = 'data-hr-halo';     // background, border and box-shadow off (the ancestors, plates and gutters hugging the box)
     const HALO_P = 'data-hr-halo-p'; // the box's own ::before / ::after off (a plate drawn as the box's pseudo-element)
     const HALO_O = 'data-hr-halo-o'; // a thick (4 px+) outline off; thin outlines are focus indicators and stay
-    sheet.textContent += ':root [' + HALO + '][' + HALO + ']{background-color:transparent !important;background-image:none !important;border-color:transparent !important;box-shadow:none !important}'
+    const HALO_CSS = ':root [' + HALO + '][' + HALO + ']{background-color:transparent !important;background-image:none !important;border-color:transparent !important;box-shadow:none !important}'
       + ':root [' + HALO + '][' + HALO + ']::before,:root [' + HALO + '][' + HALO + ']::after,:root [' + HALO_P + '][' + HALO_P + ']::before,:root [' + HALO_P + '][' + HALO_P + ']::after{background:none !important;border-color:transparent !important;box-shadow:none !important}'
       + ':root [' + HALO_O + '][' + HALO_O + ']{outline-color:transparent !important}';
+    sheet.textContent += HALO_CSS; layerCss(HALO_CSS);
     const EDIT_SEL = 'textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"],[role=textbox]';
     const INTERACTIVE = 'button,a[href],input,select,textarea,[role=button],[role=link],[role=tab],[role=switch],[role=checkbox],[contenteditable]';
     const HUG = 72; // how far past the box's sides an element may reach and still count as hugging it (px)
@@ -1017,7 +1027,7 @@ void main(){
       rootEl.removeAttribute('data-hr-ink');
       for (const el of [...pinned.keys()]) unpinIsland(el);
       for (const el of doc.querySelectorAll('[' + ISLAND + ']')) el.removeAttribute(ISLAND);
-      sheet.remove();
+      sheet.remove(); lsheet.remove();
       if (rootPrev[0]) rootEl.style.setProperty('background-color', rootPrev[0], rootPrev[1]); else rootEl.style.removeProperty('background-color');
     };
     const maskTimer = win.setInterval(clearBackdrops, 1500);
