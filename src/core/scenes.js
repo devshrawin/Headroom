@@ -345,10 +345,14 @@
     return amp * (1.5 * asym(s1) + 0.5 * asym(s2)) + 0.1 * vnoise(x * 1.3, z * 1.3);
   };
   const CAM_Y = 2.7;
+  // The picture is made a few rows at a time (job.run(budget in ms)), so a big one never freezes the page: a small one shows first, the sharp one replaces it.
   const bakeDesert = (P, rw, rh) => {
     const cv = makeCanvas(rw, rh), g = cv.getContext('2d'), img = g.createImageData(rw, rh), d = img.data;
     const L = LIGHT, S = SUN_DIR, asp = rw / rh;
-    for (let j = 0; j < rh; j++) {
+    const job = { cv, rw, rh, j: 0, done: false, run(budget) {
+    const t0 = performance.now();
+    while (job.j < rh) {
+      const j = job.j++;
       const v = (0.5 - (j + 0.5) / rh) * 2;
       for (let i = 0; i < rw; i++) {
         const u = (((i + 0.5) / rw) - 0.5) * 2 * asp;
@@ -358,7 +362,7 @@
         let r, gg, b, hit = false, t = 0, px = 0, py = 0, pz = 0;
         if (dy < 0.4) { // a ray that goes level, down or steeply up may meet the ground
           let prev = 0.5; t = 1;
-          for (let n = 0; n < 110 && t < 260; n++) {
+          for (let n = 0; n < 140 && t < 300; n++) {
             py = CAM_Y + dy * t;
             if (dy > 0 && py > 4.2) break; // above every dune and still rising
             const gap = py - terrain(dx * t, dz * t);
@@ -367,7 +371,7 @@
               for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (CAM_Y + dy * m - terrain(dx * m, dz * m) < 0) hi = m; else lo = m; }
               t = (lo + hi) / 2; px = dx * t; py = CAM_Y + dy * t; pz = dz * t; hit = true; break;
             }
-            prev = t; t += Math.max(0.1, Math.min(5, gap * 0.45));
+            prev = t; t += Math.max(0.1 + t * 0.012, Math.min(8, gap * 0.5)); // far away a step is a share of the distance, so a grazing ray reaches the horizon instead of running out of steps
           }
         }
         if (hit) {
@@ -399,9 +403,11 @@
         const o = (j * rw + i) * 4;
         d[o] = Math.max(0, Math.min(255, r * 255)); d[o + 1] = Math.max(0, Math.min(255, gg * 255)); d[o + 2] = Math.max(0, Math.min(255, b * 255)); d[o + 3] = 255;
       }
+      if (performance.now() - t0 > budget) break;
     }
-    g.putImageData(img, 0, 0);
-    return cv;
+    if (job.j >= rh && !job.done) { g.putImageData(img, 0, 0); job.done = true; }
+    } };
+    return job;
   };
   // a soft, seamless dust sheet that scrolls across: dust blown over the dunes
   const bakeDust = (P) => {
@@ -415,18 +421,23 @@
   };
   const desert = (look) => {
     const P = DESERT_LOOKS[look];
-    let key = '', bake = null, dust = null;
-    return (ctx, w, h, t) => {
-      const rw = clamp(Math.round(w * 0.45), 96, 420), rh = Math.max(54, Math.round(rw * h / w)), k = rw + 'x' + rh;
-      if (key !== k) { key = k; bake = bakeDesert(P, rw, rh); }
+    let key = '', lo = null, hi = null, dust = null;
+    return (ctx, w, h, t, env) => {
+      const rw = clamp(Math.round(w * 0.58), 160, 840), rh = Math.max(54, Math.round(rw * h / w)), k = rw + 'x' + rh;
+      if (key !== k) {
+        key = k;
+        const lw = clamp(Math.round(rw / 2), 96, rw), lh = Math.max(54, Math.round(lw * h / w));
+        lo = bakeDesert(P, lw, lh); lo.run(Infinity);
+        hi = lw * 1.3 < rw ? bakeDesert(P, rw, rh) : null;
+      }
+      if (hi && !hi.done) hi.run(env && env.still ? Infinity : 30); // about 30 ms of work a frame, for the second or two it takes; all at once when nothing is animating
+      const bake = hi && hi.done ? hi.cv : lo.cv;
       if (!dust) dust = bakeDust(P);
       const st = P.grit ? 0.55 + 0.35 * Math.sin(t * 0.22) : 0.12 + 0.05 * Math.sin(t * 0.3); // how much dust is in the air: it comes and goes
       // a slow drift of the whole picture, so the dunes are never quite still
       const sc2 = 1.07 + 0.03 * Math.sin(t * 0.045), dw = w * sc2, dh = h * sc2;
       ctx.imageSmoothingEnabled = true;
-      ctx.filter = 'blur(' + Math.max(1, w / 420).toFixed(1) + 'px)'; // softens the stair-steps of the small picture
       ctx.drawImage(bake, (w - dw) / 2 + w * 0.014 * Math.sin(t * 0.031), (h - dh) / 2 + h * 0.008 * Math.cos(t * 0.037), dw, dh);
-      ctx.filter = 'none';
       // dust sheets
       for (let i = 0; i < 2; i++) {
         const sp = (i ? 0.07 : 0.035) * (1 + st), off = (t * sp * w) % w, y = h * (i ? 0.46 : 0.38), hh = h * (i ? 0.54 : 0.5);
@@ -441,7 +452,7 @@
 
   const MAKERS = { aurora, stars, gradient, rain, snow, solid, image, reactive, time: timeOfDay, desert: desertDusk, sandstorm, desertmono: desertMono };
   // internal resolution as a share of the window: soft pictures need little, crisp particles more
-  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 0.5, sandstorm: 0.5, desertmono: 0.5 };
+  const SCALE = { aurora: 0.3, gradient: 0.22, reactive: 0.25, solid: 0.12, image: 0.9, stars: 0.7, rain: 0.7, snow: 0.7, time: 0.4, desert: 0.75, sandstorm: 0.75, desertmono: 0.75 };
   const FPS = { aurora: 20, gradient: 20, reactive: 20, stars: 24, rain: 30, snow: 30, solid: 0, image: 0, time: 20, desert: 20, sandstorm: 24, desertmono: 20 };
 
   const canvasSize = (win, kind, cssW, cssH) => {
