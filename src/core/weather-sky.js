@@ -580,6 +580,18 @@ void main(){
       pinned.set(el, [el.style.getPropertyValue('color'), el.style.getPropertyPriority('color')]);
       el.style.setProperty('color', orig, 'important');
     }
+    // Text that a site's own !important colour (kept in a CSS layer, which beats our rule) leaves dark on the sky: the element itself, and only
+    // that element, takes the ink inline (an inline !important wins over every layer). Nothing is changed above it, so islands keep inheriting
+    // the site's colours exactly as before. Only text that sits straight on the sky qualifies (not an island, not inside one).
+    const inkPinned = new Set();
+    const unpinInk = (el) => { inkPinned.delete(el); el.style.removeProperty('color'); };
+    function checkInkText(el, cs, is) {
+      if (!inkActive()) return;
+      if (inkPinned.has(el)) { if (is || el.closest('[' + ISLAND + ']')) unpinInk(el); return; }
+      if (is || cs.color === INK_DARK || cs.color === INK_LIGHT) return;
+      if (!(hasOwnText(el) || el.querySelector(':scope > svg')) || el.closest('[' + ISLAND + ']') || el.closest(OVERLAY_SEL)) return;
+      inkPinned.add(el); el.style.setProperty('color', 'var(--hr-ink)', 'important');
+    }
     function unpinIsland(el) {
       const prev = pinned.get(el);
       if (!prev) return;
@@ -607,6 +619,7 @@ void main(){
         else dropIsland(el);
       }
       if (is) pinIsland(el); else if (pinned.has(el)) unpinIsland(el);
+      checkInkText(el, cs, is);
     }
     // New content (a reply streaming in with a code block, a menu opening) and class or style changes are looked at in the next
     // animation frame, before it is painted: a new white card never shows white-on-white text, not even for a frame.
@@ -1026,6 +1039,7 @@ void main(){
       rootEl.removeAttribute('data-hr-frost-on');
       rootEl.removeAttribute('data-hr-ink');
       for (const el of [...pinned.keys()]) unpinIsland(el);
+      for (const el of [...inkPinned]) unpinInk(el);
       for (const el of doc.querySelectorAll('[' + ISLAND + ']')) el.removeAttribute(ISLAND);
       sheet.remove(); lsheet.remove();
       if (rootPrev[0]) rootEl.style.setProperty('background-color', rootPrev[0], rootPrev[1]); else rootEl.style.removeProperty('background-color');
