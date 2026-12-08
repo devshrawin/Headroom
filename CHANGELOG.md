@@ -2,7 +2,7 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
-## 2.2.2 — 2026-12-07
+## 2.2.3 — 2026-12-08
 
 ### Changed
 - **Snow, Aurora and Rain redrawn to look real**: snow now falls in depth (tiny sharp flakes far away, soft ones in the middle, huge out-of-focus ones near the lens) over moonlit cloud, a pine ridge and a snow field; aurora is made of thin shimmering rays, bright at the bottom edge and fading upward, green to violet, over a ridge of pines; rain gains drifting sheets of far rain and now and then a flash of distant lightning inside the cloud.

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "111",
   "name": "Headroom",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "See your AI usage limit as a thin bar on the chat sites you use, with a live background behind the chat.",
   "permissions": [
     "storage",
