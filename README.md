@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb"><img alt="Add to Chrome: Headroom on the Chrome Web Store" src="https://img.shields.io/badge/Add%20to%20Chrome-Headroom-5b3fbf?style=for-the-badge&logo=googlechrome&logoColor=white" height="44"></a></p>
 
-<p align="center">Version 2.1.1 · MIT · no account, no server, nothing leaves your computer except an optional weather lookup</p>
+<p align="center">Version 2.2.2 · MIT · no account, no server, nothing leaves your computer except an optional weather lookup</p>
 
 [**Install from the Chrome Web Store**](https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb) · [Changelog](CHANGELOG.md) · [Privacy](docs/privacy.md)
 
@@ -17,7 +17,7 @@
 - **A usage bar on every AI site you use.** It fills as you use your limit. Point at it for the number, click it for every limit and when each one resets.
 - **Alerts before you hit a limit.** A desktop notice when a limit gets close, when it is nearly out, and when it resets.
 - **A bar that looks the way you want.** Your own colours for each level, and six animated effects: rainbow, nuclear, pulse, scanner, heartbeat and sparkle.
-- **A live background, if you like.** The real weather where you are, or a dark fluid that follows your cursor.
+- **A live background, if you like.** Seventeen to choose from, each with a live preview: the real weather, the time of day, an aurora, stars, rain, snow, desert dunes (dusk, sandstorm, black and white), a gradient, a fluid that follows your cursor (dark, light, or black and white only), your own colour or picture, and one that turns from calm blue to red as you near a limit.
 - **Stats for nerds.** Which AI you use, on which model, when you are busiest and how close you get to your limits. Counted on your computer, numbers only, never any text.
 - **Private by design.** No account, no server, no analytics. Message text is never stored.
 
@@ -27,7 +27,7 @@
 
 A thin bar sits on any edge of the page (drag it to the top, bottom, left or right; it remembers). It fills as you use your limit and changes colour and shape as you get close. **Point at it** for the percentage and when it resets. **Click it** (or press Enter) for the details panel.
 
-<p align="center"><img src="docs/screenshots/panel.jpg" alt="The details panel open on a golden-hour sky: one limit at 70 percent with a progress bar, the reset time, an estimate tag, a settings gear and a Turn off weather button" width="100%"></p>
+<p align="center"><img src="docs/screenshots/panel.jpg" alt="The details panel open on a golden-hour sky: one limit at 70 percent with a progress bar, the reset time, an estimate tag, a settings gear and a Turn off background button" width="100%"></p>
 
 The panel shows every limit for that site with its own bar and reset time, and tags where each number came from: **real** (read from the site's own usage data), **estimate** (counted from your sends against a limit you set) or **banner** (the site itself said you hit a limit). On Claude, ChatGPT and Gemini it also shows how long the open chat is, how long the prompt cache stays warm and what your next message will cost. Reset times read as a clock time ("resets at 5:23 PM") or as time left ("resets in 3h 20m"), your choice. The panel closes by itself after 10 seconds of no use, and everything works from the keyboard.
 
@@ -56,16 +56,17 @@ Everything about how the bar looks is in **Settings → Meter**.
 
 ### Live backgrounds
 
-Behind the chat, if you want it. Pick one in **Settings → Appearance** (or in the first-run guide).
+Behind the chat, if you want it. **Settings → Appearance** (and the first-run guide) shows every background as a **live preview**, in four groups: pick one and it is on, on every AI site.
 
-<p align="center">
-  <img src="docs/screenshots/rain.jpg" alt="The weather sky in the rain" width="49%">
-  <img src="docs/screenshots/fluid.jpg" alt="The Fluid background: coloured smoke following the cursor on a dark page" width="49%">
-</p>
+<p align="center"><img src="docs/screenshots/backgrounds.jpg" alt="Nine of the backgrounds on a chat page: time of day, aurora, starfield, gradient, rain, snow, usage-reactive, a solid colour and your own image" width="100%"></p>
 
-- **Weather sky** follows the real weather where you are: clear, partly cloudy, overcast, drizzle, rain, thunderstorm, snow and fog, with the sun and moon at the real hour and clouds that move with the real wind. It needs one thing: **where you are**. Headroom asks for it in the first-run guide and at the top of Settings → Appearance: use your location (Chrome asks once) or type a city.
-- **Fluid** is black until you move the cursor, then coloured smoke follows it and fades. It needs no place and no forecast.
-- Either one leaves the page readable: text on the background switches between near-black and white by itself, and a clean strip is kept around the message box. One click turns it off from the panel on the page.
+<p align="center"><img src="docs/screenshots/settings-appearance.png" alt="Settings, Appearance: the backgrounds as a gallery of live previews in four groups, Live, Calm, Smart and Yours" width="100%"></p>
+
+- **Live.** **Weather sky** follows the real weather where you are (clear, partly cloudy, overcast, drizzle, rain, thunderstorm, snow, fog; the sun and moon at the real hour; clouds that move with the real wind) and needs one thing: **where you are**. **Time of day** is the same sky following only your computer's clock: dawn, noon, sunset, stars. No place, no network.
+- **Calm.** **Aurora** (slow northern lights), **Starfield** (twinkling stars and the odd shooting star), **Gradient** (soft colours drifting into each other; you pick the three, or use a preset), **Rain**, **Snow**, the **Desert** (dark dunes under a huge dim sun with sand blowing off the crests; also as a **Sandstorm** that builds and fades, and a black-and-white **Desert, mono** with a black sun), and the **Fluid** (empty until you move the cursor, then smoke follows it and fades), in four looks: dark, **light** (white page, dark text), **mono** and **light mono** (black and white only).
+- **Smart.** **Usage-reactive** is calm blue and teal while you have plenty left, amber when you are close and red at the limit, and it moves faster the closer you get. It follows the fullest meter on the site you are looking at, so the background and the bar tell the same story. At the limit it only breathes slowly; it never flashes.
+- **Yours.** **Solid colour**, or **Your image**: a picture from your computer, shrunk to fit, shaded so the text stays readable, and kept on your computer only.
+- All of them leave the page readable: every background is kept dark (a bright colour is pulled down, a picture is shaded), so the text on it is white, and a clean strip is kept around the message box. **Sky strength** dims any of them. Still when your system asks for reduced motion. One click turns it off from the panel on the page.
 
 ### Stats for nerds
 
@@ -142,10 +143,10 @@ Estimate limits change often and differ by plan — set yours in **Settings → 
 Settings → **Appearance**. Choose where you are with **Use my location** (Chrome asks once) or by typing a city. From then on every AI site you use gets a sky behind the chat that follows the real weather.
 
 - **What it shows.** Clear, partly cloudy, overcast, drizzle, rain, thunderstorm, snow and fog, with the sun and moon at the real hour (from the real sunrise and sunset), clouds that move the way the real wind blows, and falling leaves (autumn) or petals (spring). India gets a monsoon, not four temperate seasons.
-- **Two backgrounds (2.0).** Settings → Appearance → **Background** picks the real-weather sky or a dark **fluid** that swirls and follows your cursor (it needs no place and no forecast, and only moves when you move the mouse). Both sit behind the page, never block clicks, pause in hidden tabs and honour reduced motion; text on top turns white or near-black on its own. The fluid is a trimmed port of Pavel Dobryakov's MIT-licensed WebGL Fluid Simulation (see `THIRD_PARTY_NOTICES.md`); a standalone demo is `tools/fluid-demo/index.html`.
+- **Backgrounds.** Settings → Appearance → **Background** picks the real-weather sky, the clock-only sky, one of the 2D backgrounds (see Live backgrounds above) or a **fluid** (dark, light, or black and white only) that swirls and follows your cursor (it needs no place and no forecast, and only moves when you move the mouse). Both sit behind the page, never block clicks, pause in hidden tabs and honour reduced motion; text on top turns white or near-black on its own. The fluid is a trimmed port of Pavel Dobryakov's MIT-licensed WebGL Fluid Simulation (see `THIRD_PARTY_NOTICES.md`); a standalone demo is `tools/fluid-demo/index.html`.
 - **How it is drawn.** One WebGL fragment shader in `src/core/weather-sky.js`, no images, no downloads. It sits behind the page (the page's big opaque backgrounds are made transparent while it is on), so text and images keep their own colours by day. The text on top turns near-black or white by itself, whichever is easier to read on the sky of the moment, and anything with its own paint (cards, code blocks, inputs) keeps its own colours; **Sky strength** in Settings turns the background up or down. It never blocks the page or your clicks (`pointer-events: none`), draws at most 30 frames a second, at the screen's pixel density (capped) and steps its resolution down by itself on a slow graphics card, pauses when the tab is hidden, stays still if your system asks for reduced motion, and its code is injected into a tab only when the weather is on.
 - **Where the data comes from.** The background script asks [Open-Meteo](https://open-meteo.com) (free, no key, no account) for the forecast every 20 minutes and keeps it in `chrome.storage.local`; tabs only read it. Only the place's **coordinates rounded to two decimals** (about 1 km) are sent, to `api.open-meteo.com`. The place is stored on your computer and is never part of a settings backup.
-- **One click off.** The details panel on the page has **Turn off weather** and a settings gear that opens Settings. Settings → Appearance → **Try a look** shows any weather, season or hour for testing.
+- **One click off.** The details panel on the page has **Turn off background** and a settings gear that opens Settings. Settings → Appearance → **Try a look** shows any weather, season or hour for testing.
 - Preview with controls: `node tools/weather-preview/serve.mjs` and open http://localhost:8802. This dev page still shows the pre-1.4 sky; the current design reference is `docs/sky-redesign/live-sky.html`.
 
 ## Adding any AI site
@@ -162,7 +163,7 @@ The full policy is in [`docs/privacy.md`](docs/privacy.md). The short version:
 - A page-world script mirrors network calls to the extension so it can spot sends and usage responses. Adapters only extract the **model name**; prompt text is never stored.
 - The page-world script talks to the extension over a private `MessageChannel` (not `window.postMessage`, which every script on the page can read and forge), and every message is schema-validated. The bodies of sign-in, session, token, account and profile requests and responses are never forwarded. Tokens needed for a usage call (ChatGPT, Kimi) stay in memory and are sent only back to that provider's own domain.
 - The debug log stores request bodies as key names only, full response bodies only for usage/limit endpoints, and just the JSON *shape* (keys and types) of anything else.
-- The weather sky is injected into a tab only when the weather is on. Its only network call is the background script asking Open-Meteo for the forecast, with the rounded coordinates of the place you chose.
+- The other backgrounds are drawn locally and fetch nothing; your own picture is stored in `chrome.storage.local` only, never uploaded. The weather sky is injected into a tab only when the weather is on. Its only network call is the background script asking Open-Meteo for the forecast, with the rounded coordinates of the place you chose.
 - Usage requests are made from your own logged-in tab, to the provider's own domain, exactly as the site's settings page would.
 
 ## Not affiliated
@@ -206,6 +207,8 @@ src/
     stats.js           the local usage history behind Settings > Stats for nerds (pure functions + storage)
     weather-sky.js     the weather sky renderer (WebGL), injected on demand; also clears the page backdrops and picks the text colour
     fluid-sim.js       the optional "Fluid" background (WebGL fluid simulation that follows the cursor), injected on demand
+    scenes.js          the 2D backgrounds (aurora, stars, gradient, rain, snow, solid, image, usage-reactive) and the live previews in Settings; every frame is a pure function of the time
+    whatsnew.js        the list of features that announce themselves after an update (Settings "What's new", tags, the panel line, the toolbar badge)
   adapters/            one file per provider; generic.js = counting sites + user-added sites
   options/             settings page (options.js, snake.js = the game on the heatmap)
   welcome/             first-run guide (welcome.js: pick a background and a place)
@@ -226,6 +229,8 @@ npm run store-zip   # release/<date>/headroom-<version>.zip, the file you upload
 ```
 
 Bump `manifest.json`, `package.json` and `CHANGELOG.md` together. One dated release folder, one zip.
+
+**Adding a feature people should notice?** Add one entry at the top of `AM.WHATS_NEW` in `src/core/whatsnew.js` (id, `since` = the version that adds it, a title, one plain line, the Settings page it lives on and, optionally, a selector to highlight). Everything else follows: after an update, Settings shows a dot and "New" tags (put `newTag('<id>')` on the card title), the details panel shows one line, the toolbar icon says NEW, and a minor update opens the What's new page in a background tab. A new fresh install shows none of it.
 
 ## Adding a provider
 

@@ -30,6 +30,7 @@ const scenarios = [
   { name: 'head-theme', args: ['--headtheme'], tone: 'tone-light', sky: true, headtheme: true },
   { name: 'frosted-strips', args: ['--frost'], tone: 'tone-light', sky: true, frost: true },
   { name: 'fluid', args: ['--fluidpixels', '--styleswitch', '--settings={"weatherStyle":"fluid"}'], tone: 'tone-light', sky: true, fluid: true },
+  { name: 'backgrounds', args: ['--scenes'], tone: 'tone-light', sky: true, scenes: true },
   { name: 'quality-settles', args: ['--quality'], tone: 'tone-light', sky: true, settle: true },
   // 2.0: the island / halo / theme-read scenarios, on their own mock page (fixtures/islands.html): a light page at clear night (white ink)
   { name: 'islands-big', custom: 'big', args: ['--fixture=islands', '--bigislands', '--stalepin', NIGHT] },
@@ -136,6 +137,21 @@ for (const s of scenarios) {
     look('switching to the weather sky removes the fluid canvas', sw.toSky, { fluid: false, sky: true });
     look('switching back brings the fluid back', sw.backToFluid, { fluid: true, sky: true });
     look('switching the weather off leaves nothing behind', sw.off, { fluid: false, sky: false, clean: true });
+  }
+  if (s.scenes) { // 2.2: the 2D backgrounds
+    const sc = d.scenes || {};
+    for (const id of ['aurora', 'stars', 'gradient', 'rain', 'snow', 'solid', 'reactive', 'image']) {
+      const r = sc[id] || {};
+      eq(`${id}: its own canvas, and only that one, next to the sky`, r.canvases, [id, 'weather'].sort());
+      eq(`${id}: the text is white`, r.ink, 'light');
+      if (!(r.mean > 3 && r.mean < 110)) fail(`${s.name}: ${id}: the ground should be dark but not black, mean brightness ${r.mean}`);
+    }
+    eq('time of day: the real sky only, no overlay', (sc.time || {}).canvases, ['weather']);
+    eq('fluid: its own canvas', (sc.fluid || {}).canvases, ['fluid', 'weather']);
+    eq('sky: no overlay', (sc.sky || {}).canvases, ['weather']);
+    if (!((sc.solidWhite || {}).mean < 110)) fail(`${s.name}: a white solid colour must still be dark: ${(sc.solidWhite || {}).mean}`);
+    if (!((sc.gradientBright || {}).mean < 110)) fail(`${s.name}: bright gradient colours must still leave a dark ground: ${(sc.gradientBright || {}).mean}`);
+    eq('switching the weather off leaves no canvas', (sc.off || {}).canvases, []);
   }
   if (s.settle) { // R2: the canvas resolution only ever steps down inside the 30 s cooldown, and settles (no bouncing)
     const q = d.quality || [];

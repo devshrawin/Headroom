@@ -2,6 +2,34 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
+## 2.2.2 — 2026-12-07
+
+### Changed
+- **Snow, Aurora and Rain redrawn to look real**: snow now falls in depth (tiny sharp flakes far away, soft ones in the middle, huge out-of-focus ones near the lens) over moonlit cloud, a pine ridge and a snow field; aurora is made of thin shimmering rays, bright at the bottom edge and fading upward, green to violet, over a ridge of pines; rain gains drifting sheets of far rain and now and then a flash of distant lightning inside the cloud.
+- **New logo**: a bold H on cream whose crossbar is the usage bar, part filled in orange. Drawn as a vector and rendered at each toolbar size. Store icon, tile and marquee rebuilt. Other options are in `docs/logo-options/`.
+
+### Fixed
+- **Dark text left on dark backgrounds** (claude.ai: the model row under the message box, "Recent artifacts", "View all"): sites that keep their styles in CSS layers and mark text colours `!important` beat Headroom's white-text rule. Its text colour and background-clearing rules now live in a layer of their own that comes first, so nothing but an inline style can override them.
+- **ChatGPT header haze**: a pale fade along the top of the page (its header overlay, with slightly rounded corners and a colour that is not exactly the page colour) stayed white over a dark sky and hid the header text. Pale gradient or soft-shadow overlays touching the top edge are now cleared like other header strips.
+
+## 2.2.1 — 2026-12-05
+
+### Added
+- **Fluid, light** (Settings → Appearance → Calm): the cursor-following fluid on a white page, in soft tints that are never darker than the dark text can read against. The page text turns dark. No glow, so it is lighter on the GPU than the dark Fluid.
+- **Fluid, mono** and **Fluid, light mono**: the same fluid in black and white only, on black or on white.
+- **Desert**, **Sandstorm** and **Desert, mono**: dark dunes under a huge dim sun with sand blowing off the crests; the same dunes in a storm that builds and fades; and a black-and-white version with a black sun. Drawn on the page (on the graphics card at full resolution where WebGL is available), no network, kept dark so the text stays white.
+
+## 2.2.0 — 2026-12-04
+
+### Added
+- **Nine new backgrounds**, eleven in all, in **Settings → Appearance**: **Time of day** (the sky following only your computer's clock: no place, no network), **Aurora**, **Starfield**, **Gradient** (three colours you pick, with presets), **Rain**, **Snow**, **Solid colour**, **Your image** (a picture from your computer, kept there only) and **Usage-reactive** (calm blue while you have plenty left, amber when you are close, red at the limit; faster the closer you get; follows your fullest meter; it only breathes slowly at the limit, never flashes). Setting `weatherStyle` takes any of them (the settings backup too, with the gradient colours as `bgColours`; the picture is not part of a backup).
+- **A gallery with live previews.** The background choice is now a gallery in four groups (Live, Calm, Smart, Yours), every tile a small live preview that only animates while it is on screen and is still under reduced motion. Cards for the colours (Gradient, Solid colour), the picture (Your image) and a **Try it** slider (Usage-reactive) appear for the background you pick. The first-run guide's step 4 shows the same live previews.
+- **A way for new features to tell people they are there.** After an update: a **What's new** page in Settings (a card per release, an **Open** button on each feature that jumps to it and highlights it), a dot on the sidebar entries that have something new and **New** tags on the cards, one dismissible line in the on-page details panel, and **NEW** on the toolbar icon, until you have looked. A new major or minor version also opens the What's new page in a background tab (never a patch, and it never takes focus). A fresh install shows none of it. To add a feature to it, add one entry to `src/core/whatsnew.js`.
+
+### Changed
+- Every 2D background is kept dark on purpose (colours are pulled down to a ceiling, a picture is shaded), so the page text stays white and readable whatever you pick. **Sky strength** and **Frosted strips** apply to all of them.
+- The on-page **Choose your place** button now only shows for the Weather sky (the only one that needs a place).
+
 ## 2.1.1 — 2026-12-03
 
 ### Added

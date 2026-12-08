@@ -21,6 +21,8 @@ Headroom is a Chrome extension that shows how much of your usage limit is left o
 | **That a message was sent, and which model** | The page's own network request (the request is observed, not changed) | A timestamp and the model name, to count messages. Never the text | No |
 | **Chat length** (for the "This chat" figures) | The number of characters in the open conversation on the page | A character and message count only. Never the text | No |
 | **Your settings** | You | Estimate limits, thresholds, added sites, the meter position, the weather options (on or off, units, strength), in `chrome.storage.local` | No |
+| **Your background picture** (only if you choose **Your image** in Settings → Appearance) | You, from a file on your computer | The picture, shrunk to at most 1600 pixels and saved as a JPEG, in `chrome.storage.local` (key `bg.image`). Drawn behind the chat on your AI sites. It is not part of a settings backup | No |
+| **What's new** | The extension itself | Which new features you have already looked at (a few feature ids), so it can show a dot until you have, in `chrome.storage.local` (key `whatsnew`) | No |
 | **Usage stats** (Settings → Stats for nerds) | The extension itself, as you use your AI sites | Per day and per site: the number of messages, the hours they were sent in, which model, and when a limit crossed one of your notification levels, in `chrome.storage.local` (`stats.v1`), up to 400 days. Never any message text. You can export it as a CSV or clear it in Settings → Stats | No |
 | **Claude history import** (only if you press **Import Claude history** in Settings → Stats for nerds) | Your own claude.ai tab, which asks claude.ai for your chat list and the messages of your 100 most recent chats, like the usage and open-chat reads it already does | From each chat only the send time of your messages and the model name are kept, as usage counts (see **Usage stats** above). No chat title or text is stored, logged or sent anywhere. Done once | No |
 | **A settings backup** (only if you ask for one) | You, with **Export settings** in Settings | A file the browser saves where you choose, holding your settings only: estimate limits, thresholds, meter and weather options and the addresses of sites you added. **Never the place you chose for the weather**, usage numbers, message counts or the debug log. Importing reads a file you pick, on your machine | No. Nothing is uploaded; the file stays wherever you put it |
@@ -65,7 +67,7 @@ Each permission, and why the extension asks for it, is listed in the Chrome Web 
 
 ## Your control
 
-- Turn off notifications, the weather, the chat figures or the whole on-page meter in Settings (the weather also has a **Turn off weather** button on the page), and choose or change the place any time.
+- Turn off notifications, the weather, the chat figures or the whole on-page meter in Settings (the weather also has a **Turn off background** button on the page), and choose or change the place any time.
 - Remove a site you added in Settings, which also revokes its permission.
 - Tick or untick **Debug**, and **Clear log**, in Settings.
 - Uninstalling the extension deletes everything it stored. Revoking the location permission in Chrome stops "Use my location"; typing a city never needs it.

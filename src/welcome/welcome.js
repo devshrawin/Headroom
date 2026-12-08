@@ -13,7 +13,7 @@
     S = merged(next);
     paint();
   };
-  const bgNow = () => (!S.weather ? 'off' : S.weatherStyle === 'fluid' ? 'fluid' : 'sky');
+  const bgNow = () => (!S.weather ? 'off' : AM.BG_IDS.includes(S.weatherStyle) ? S.weatherStyle : 'sky');
   const say = (t) => { const m = $('#wmsg'); if (m) m.textContent = t; };
 
   function paint() {
@@ -78,6 +78,8 @@
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'city') { e.preventDefault(); search(); } });
 
+  // each tile is a small live preview (Scenes.preview), animated while on screen
+  if (AM.Scenes) for (const cv of document.querySelectorAll('canvas[data-scene]')) AM.Scenes.preview(cv, cv.dataset.scene, { autoLevel: true, colours: AM.DEFAULT_BG_COLOURS });
   chrome.storage.local.get('settings').then(({ settings }) => { S = merged(settings); paint(); });
   // a place chosen in Settings in another tab shows up here too
   chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.settings) { S = merged(c.settings.newValue); paint(); } });

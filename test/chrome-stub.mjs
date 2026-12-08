@@ -22,7 +22,8 @@ export function makeStorage(initial = {}) {
   };
 }
 
-export function loadBackground({ storage = makeStorage(), contains = async () => true, registered = [], fetch = async () => ({ ok: false, status: 503, json: async () => ({}) }) } = {}) {
+export function loadBackground({ version = '2.2.0',  storage = makeStorage(), contains = async () => true, registered = [], fetch = async () => ({ ok: false, status: 503, json: async () => ({}) }) } = {}) {
+  const sandboxVersion = { v: version }; // what chrome.runtime.getManifest() says
   const notifications = [];
   const alarms = [];
   const badges = [];
@@ -41,7 +42,7 @@ export function loadBackground({ storage = makeStorage(), contains = async () =>
   const executed = [];
   const event = (name) => ({ addListener: (fn) => listeners[name].push(fn) });
   const chrome = {
-    runtime: { getURL: (p) => 'chrome-extension://x/' + p, onMessage: event('message'), onInstalled: event('installed'), onStartup: event('startup'), openOptionsPage: async () => { optionsOpened++; } },
+    runtime: { getManifest: () => ({ version: sandboxVersion.v }), getURL: (p) => 'chrome-extension://x/' + p, onMessage: event('message'), onInstalled: event('installed'), onStartup: event('startup'), openOptionsPage: async () => { optionsOpened++; } },
     storage: { local: storage, onChanged: event('storageChanged') },
     notifications: { create: (id, opts) => { notifications.push({ id, ...opts }); }, clear: () => {}, onClicked: event('notificationClicked') },
     windows: { update: async (id, info) => { tabCalls.push({ windowUpdate: id, ...info }); } },

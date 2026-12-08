@@ -1,7 +1,7 @@
 // Makes the Chrome Web Store images with the REAL extension: it loads the unpacked extension into Playwright's Chromium, serves a
 // neutral mock chat page in place of a supported host (so the real content script, bar, background and details panel run on it),
 // seeds sample numbers, and captures:
-//   screenshots 1280x800 (x5), promo tile 440x280, marquee 1400x560  ->  docs/store/assets/
+//   screenshots 1280x800 (x5: clear day, sunset details, aurora, usage-reactive, the backgrounds gallery), promo tile 440x280, marquee 1400x560  ->  docs/store/assets/
 //   cd e2e && npm ci && cd .. && node tools/store-shots/shots.mjs         (needs internet once, for the sample place's real sunset time)
 // No account, no real chat and no brand logo is ever on screen: the page is made here and the numbers are samples.
 // (Until 2.0 this drove a branded Chrome over raw CDP; current Chrome no longer loads unpacked extensions from the command line.)
@@ -68,8 +68,8 @@ try {
   const GOLD = typeof sunset === 'number' ? Math.round((sunset - 0.2) * 100) / 100 : 17.5;
   console.log('weather fetch', wn && wn.ok, 'sunset at', sunset, '-> golden hour', GOLD);
 
-  const look = async (name, { force, dark, n, panel, hover, fluid }) => {
-    await setSettings(force, fluid ? { weatherStyle: 'fluid' } : {}); await seed(n);
+  const look = async (name, { force, dark, n, panel, hover, fluid, style }) => {
+    await setSettings(force, fluid ? { weatherStyle: 'fluid' } : style ? { weatherStyle: style } : {}); await seed(n);
     const page = await ctx.newPage();
     await page.goto(`${HOST}?dark=${dark ? 1 : 0}`);
     await sleep(7000);
@@ -99,7 +99,8 @@ try {
 
   await look('1-clear-day', { force: { weather: 'clear', season: 'summer', tod: 13.5 }, n: 52, hover: true });
   await look('2-sunset-details', { force: { weather: 'clear', season: 'autumn', tod: GOLD }, n: 70, panel: true });
-  await look('3-fluid', { force: null, dark: true, n: 40, fluid: true });
+  await look('3-aurora', { force: null, dark: true, n: 30, style: 'aurora', hover: true });
+  await look('4-usage-reactive', { force: null, dark: true, n: 88, style: 'reactive', hover: true });
 
   // the redesigned Settings page, and the new Welcome (onboarding) page: both are the extension's own pages
   await setSettings(null);
@@ -107,10 +108,9 @@ try {
   await opts.setViewportSize({ width: 1280, height: 800 });
   await opts.goto(`chrome-extension://${extId}/src/options/options.html#weather`);
   await sleep(2500);
-  await shot(opts, '4-settings-weather');
-  await opts.goto(`chrome-extension://${extId}/src/welcome/welcome.html`);
-  await sleep(2000);
-  await shot(opts, '5-welcome');
+  await opts.evaluate(() => document.querySelector('.bg-group:nth-child(2)').scrollIntoView({ block: 'start' }));
+  await sleep(1200);
+  await shot(opts, '5-settings-backgrounds');
   await opts.close();
 
   // promo tile and marquee: the logo and name over a sunset sky

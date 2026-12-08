@@ -111,6 +111,24 @@ try {
   await look('fluid', { force: null, dark: true, n: 40, fluid: true });
   await look('rain', { force: { weather: 'rain', season: 'monsoon', tod: 15 }, n: 33, hover: true });
   await look('bar-rainbow', { force: { weather: 'clear', season: 'summer', tod: 11 }, n: 46, hover: true, extra: { barEffect: 'rainbow' } });
+  // 2.2: the new backgrounds, one shot each, then a contact sheet (docs/screenshots/backgrounds.jpg) for the README
+  const maker = await ctx.newPage();
+  await maker.goto('about:blank');
+  const picture = await maker.evaluate(() => { const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 800); gr.addColorStop(0, '#2b3a7a'); gr.addColorStop(0.55, '#e8845f'); gr.addColorStop(1, '#f6c07a'); g.fillStyle = gr; g.fillRect(0, 0, 1280, 800); g.fillStyle = '#1b1830'; g.beginPath(); g.moveTo(0, 800); for (let x = 0; x <= 1280; x += 20) g.lineTo(x, 560 - Math.abs(Math.sin(x / 190)) * 170 - Math.sin(x / 47) * 18); g.lineTo(1280, 800); g.fill(); return c.toDataURL('image/jpeg', 0.85).split(',')[1]; });
+  await maker.close();
+  await sw.evaluate((b) => chrome.storage.local.set({ 'bg.image': { v: 1, data: b, w: 1280, h: 800, t: 1 } }), picture);
+  const NEWBG = [['time', 'Time of day', 40], ['aurora', 'Aurora', 40], ['stars', 'Starfield', 40], ['gradient', 'Gradient', 40], ['rain', 'Rain', 40], ['snow', 'Snow', 40], ['reactive', 'Usage-reactive', 86], ['solid', 'Solid colour', 40], ['image', 'Your image', 40]];
+  for (const [id, , n] of NEWBG) await look('bg-' + id, { force: id === 'time' ? { weather: 'clear', season: 'summer', tod: 19.2 } : null, dark: true, n, extra: { weatherStyle: id } });
+  {
+    const sheet = await ctx.newPage();
+    await sheet.setViewportSize({ width: 1500, height: 1030 });
+    const cells = NEWBG.map(([id, name]) => `<figure><img src="data:image/jpeg;base64,${readFileSync(join(OUT, 'bg-' + id + '.jpg')).toString('base64')}"><figcaption>${name}</figcaption></figure>`).join('');
+    await sheet.setContent(`<!doctype html><body style="margin:0;background:#16151d;font:600 20px system-ui,sans-serif;color:#eceaf5"><div style="display:grid;grid-template-columns:repeat(3,480px);gap:18px 18px;padding:20px">${cells}</div><style>figure{margin:0}img{width:480px;height:300px;object-fit:cover;border-radius:14px;display:block}figcaption{padding:8px 4px 0}</style></body>`);
+    await sleep(400);
+    await jpg(sheet, 'backgrounds');
+    await sheet.close();
+    for (const [id] of NEWBG) { try { rmSync(join(OUT, 'bg-' + id + '.jpg')); } catch {} }
+  }
 
   // Settings pages, with made-up usage history
   await setSettings(null, { barEffect: 'rainbow', thresholds: [75, 90, 100] });
@@ -146,7 +164,9 @@ try {
   await opts.goto(`chrome-extension://${extId}/src/options/options.html#alerts`); await sleep(1500);
   await card(opts, 'settings-alerts', '.card:has(#thr-close)');
   await opts.goto(`chrome-extension://${extId}/src/options/options.html#weather`); await sleep(2500);
+  await opts.setViewportSize({ width: 1280, height: 1700 }); await sleep(1200);
   await png(opts, 'settings-appearance');
+  await opts.setViewportSize({ width: 1280, height: 900 });
   await sw.evaluate(async () => chrome.storage.local.set({ settings: { weather: true, weatherStyle: 'sky' } })); // a fresh install: the sky is on and has no place yet
   await opts.goto(`chrome-extension://${extId}/src/welcome/welcome.html`); await sleep(2000);
   await png(opts, 'welcome');

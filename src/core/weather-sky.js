@@ -537,7 +537,7 @@ void main(){
     const MARK = 'data-hr-sky';
     const sheet = doc.createElement('style');
     sheet.setAttribute('data-headroom', 'weather');
-    sheet.textContent = ':root [' + MARK + '][' + MARK + ']{background-color:transparent !important;background-image:none !important}'
+    const BASE_CSS = ':root [' + MARK + '][' + MARK + ']{background-color:transparent !important;background-image:none !important}'
       + ':root [' + MARK + '][' + MARK + ']::before,:root [' + MARK + '][' + MARK + ']::after{background:none !important}'
       // Text straight on the sky takes the ink of the moment: near-black on a light sky, white on a dark one (see decideInk).
       // Islands, the elements that keep a background of their own (the message box, cards, code, menus, buttons, bubbles),
@@ -545,7 +545,16 @@ void main(){
       + ':root[data-hr-ink=dark]{--hr-ink:rgb(18,19,23)}:root[data-hr-ink=light]{--hr-ink:rgb(254,254,253)}'
       + ':root[data-hr-ink] body :not([data-hr-island]):not([data-hr-island] *){color:var(--hr-ink) !important}'
       + ':root[data-hr-ink] body :not([data-hr-island]):not([data-hr-island] *)::placeholder{color:var(--hr-ink) !important;opacity:.7 !important}';
+    sheet.textContent = BASE_CSS;
     (doc.head || rootEl).appendChild(sheet);
+    // A site that keeps its styles in CSS layers and marks text colours or backgrounds !important (claude.ai: "!text-secondary") beats any
+    // unlayered !important rule, ours included. For !important declarations the EARLIEST layer wins, so the same rules are also sent in a
+    // layer of our own that sits first in the document (a <style> placed before <head>), where nothing but an inline style can override them.
+    const lsheet = doc.createElement('style');
+    lsheet.setAttribute('data-headroom', 'weather-layer');
+    const layerCss = (css) => { lsheet.textContent += '@layer headroom-first{' + css + '}'; };
+    layerCss(BASE_CSS.split(':root[data-hr-ink')[0]);
+    rootEl.insertBefore(lsheet, doc.head || rootEl.firstChild);
     let destroyed = false;
     // ---- islands: elements that keep a background of their own (see the ink rule above) ----
     const ISLAND = 'data-hr-island';
@@ -570,6 +579,18 @@ void main(){
       if (!orig || orig === INK_DARK || orig === INK_LIGHT) return;
       pinned.set(el, [el.style.getPropertyValue('color'), el.style.getPropertyPriority('color')]);
       el.style.setProperty('color', orig, 'important');
+    }
+    // Text that a site's own !important colour (kept in a CSS layer, which beats our rule) leaves dark on the sky: the element itself, and only
+    // that element, takes the ink inline (an inline !important wins over every layer). Nothing is changed above it, so islands keep inheriting
+    // the site's colours exactly as before. Only text that sits straight on the sky qualifies (not an island, not inside one).
+    const inkPinned = new Set();
+    const unpinInk = (el) => { inkPinned.delete(el); el.style.removeProperty('color'); };
+    function checkInkText(el, cs, is) {
+      if (!inkActive()) return;
+      if (inkPinned.has(el)) { if (is || el.closest('[' + ISLAND + ']')) unpinInk(el); return; }
+      if (is || cs.color === INK_DARK || cs.color === INK_LIGHT) return;
+      if (!(hasOwnText(el) || el.querySelector(':scope > svg')) || el.closest('[' + ISLAND + ']') || el.closest(OVERLAY_SEL)) return;
+      inkPinned.add(el); el.style.setProperty('color', 'var(--hr-ink)', 'important');
     }
     function unpinIsland(el) {
       const prev = pinned.get(el);
@@ -598,6 +619,7 @@ void main(){
         else dropIsland(el);
       }
       if (is) pinIsland(el); else if (pinned.has(el)) unpinIsland(el);
+      checkInkText(el, cs, is);
     }
     // New content (a reply streaming in with a code block, a menu opening) and class or style changes are looked at in the next
     // animation frame, before it is painted: a new white card never shows white-on-white text, not even for a frame.
@@ -691,7 +713,7 @@ void main(){
     const FROST = 'data-hr-frost';
     let frost = !!opts.frost;
     const FROST_RULE = ':root[data-hr-frost-on] [' + MARK + '][' + FROST + ']:not(:has(' + OVERLAY_SEL + ')){-webkit-backdrop-filter:blur(12px) !important;backdrop-filter:blur(12px) !important}';
-    sheet.textContent += FROST_RULE;
+    sheet.textContent += FROST_RULE; layerCss(FROST_RULE);
     const applyFrost = () => { if (frost) rootEl.setAttribute('data-hr-frost-on', ''); else rootEl.removeAttribute('data-hr-frost-on'); };
     applyFrost();
     const edgeTouch = (r, vh) => r.top <= 3 || r.bottom >= vh - 3;
@@ -762,6 +784,26 @@ void main(){
       }
       // (a rounded ::before / ::after behind the text is a card, not a strip: it keeps its paint)
       if (strip && !rounded(cs) && (pageTinted(cs) || (pageTinted(pre) && !rounded(pre)) || (pageTinted(post) && !rounded(post)))) { tintMarked.add(el); el.setAttribute(MARK, ''); dropIsland(el); if (edgeTouch(r, vh)) el.setAttribute(FROST, ''); }
+      // A pale fade or glow along the very top (ChatGPT's header: a light gradient or a big soft shadow that is not exactly the page
+      // colour, and may hang below the header from a pseudo-element) would stay a white haze over a dark sky and hide the white text.
+      // Anything wide, square and text-free that touches the top edge and paints a light fade is cleared like a header strip.
+      else if (strip && r.top <= 3 && r.bottom > 0 && (!rounded(cs) || cs.pointerEvents === 'none' || radiusOf(cs) <= 12) && !hasOwnText(el) && !el.matches(INTERACTIVE) && !el.querySelector(EDIT_SEL) && (lightFade(cs) || lightFade(pre) || lightFade(post))) {
+        tintMarked.add(el); el.setAttribute(MARK, ''); el.setAttribute(HALO, ''); dropIsland(el);
+      }
+    }
+    // a gradient with a light, mostly opaque stop, or a wide soft light shadow (blur 20 px+)
+    function lightFade(cs) {
+      const isLight = (c) => c && c[3] >= .5 && (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 >= .6;
+      const img = cs.backgroundImage || '';
+      if (img.indexOf('gradient') >= 0 && (img.match(COLOUR_RE) || []).some((s) => isLight(rgbaOf(s)))) return true;
+      const sh = cs.boxShadow || '';
+      if (sh && sh !== 'none') {
+        for (const part of sh.split(/,(?![^()]*\))/)) {
+          const m = part.match(COLOUR_RE), px = part.replace(COLOUR_RE, ' ').match(/-?[\d.]+px/g);
+          if (m && px && px.length >= 3 && parseFloat(px[2]) >= 20 && isLight(rgbaOf(m[0]))) return true;
+        }
+      }
+      return false;
     }
     // ---- the message box's surroundings ----
     // Sites paint the space right around their message box in the page colour: a plate behind it, a frame that only appears
@@ -774,9 +816,10 @@ void main(){
     const HALO = 'data-hr-halo';     // background, border and box-shadow off (the ancestors, plates and gutters hugging the box)
     const HALO_P = 'data-hr-halo-p'; // the box's own ::before / ::after off (a plate drawn as the box's pseudo-element)
     const HALO_O = 'data-hr-halo-o'; // a thick (4 px+) outline off; thin outlines are focus indicators and stay
-    sheet.textContent += ':root [' + HALO + '][' + HALO + ']{background-color:transparent !important;background-image:none !important;border-color:transparent !important;box-shadow:none !important}'
+    const HALO_CSS = ':root [' + HALO + '][' + HALO + ']{background-color:transparent !important;background-image:none !important;border-color:transparent !important;box-shadow:none !important}'
       + ':root [' + HALO + '][' + HALO + ']::before,:root [' + HALO + '][' + HALO + ']::after,:root [' + HALO_P + '][' + HALO_P + ']::before,:root [' + HALO_P + '][' + HALO_P + ']::after{background:none !important;border-color:transparent !important;box-shadow:none !important}'
       + ':root [' + HALO_O + '][' + HALO_O + ']{outline-color:transparent !important}';
+    sheet.textContent += HALO_CSS; layerCss(HALO_CSS);
     const EDIT_SEL = 'textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"],[role=textbox]';
     const INTERACTIVE = 'button,a[href],input,select,textarea,[role=button],[role=link],[role=tab],[role=switch],[role=checkbox],[contenteditable]';
     const HUG = 72; // how far past the box's sides an element may reach and still count as hugging it (px)
@@ -996,8 +1039,9 @@ void main(){
       rootEl.removeAttribute('data-hr-frost-on');
       rootEl.removeAttribute('data-hr-ink');
       for (const el of [...pinned.keys()]) unpinIsland(el);
+      for (const el of [...inkPinned]) unpinInk(el);
       for (const el of doc.querySelectorAll('[' + ISLAND + ']')) el.removeAttribute(ISLAND);
-      sheet.remove();
+      sheet.remove(); lsheet.remove();
       if (rootPrev[0]) rootEl.style.setProperty('background-color', rootPrev[0], rootPrev[1]); else rootEl.style.removeProperty('background-color');
     };
     const maskTimer = win.setInterval(clearBackdrops, 1500);
@@ -1008,8 +1052,12 @@ void main(){
     // sky keeps doing everything else for it (clearing the page backdrops, the message-box plate, the text colour, the clean-up
     // when it is switched off) but draws nothing: its night palette is the dark colour the ink is decided against, so text is white.
     // If the fluid cannot start (no WebGL2/float textures), the sky simply draws as usual.
-    const fluid = opts.fluid && AM.FluidSim ? AM.FluidSim.mount({ strength: opts.strength, onLost: () => onLost() }) : null;
+    // The 2D backgrounds (scenes.js: aurora, stars, gradient, rain, snow, solid, image, usage-reactive) are handled the same way as the fluid: a
+    // canvas above this one, and this sky only decides the ink. `fluid` below means "an overlay draws the picture".
+    const fluid = opts.fluid && AM.FluidSim ? AM.FluidSim.mount({ strength: opts.strength, light: !!opts.fluidLight, mono: !!opts.fluidMono, onLost: () => onLost() })
+      : opts.scene && AM.Scenes ? AM.Scenes.mount({ kind: opts.scene, strength: opts.strength, ...(opts.sceneEnv || {}), onLost: () => onLost() }) : null;
 
+    const lightGround = !!(fluid && opts.fluidLight && fluid.light); // the light fluid: a white ground, so the text always takes the dark ink
     const reduceMq = win.matchMedia('(prefers-reduced-motion: reduce)');
     let W = 0, H = 0, raf = 0, last = 0, lost = false;
     let strength = fluid ? 1 : clamp(opts.strength == null ? 1 : opts.strength, .2, 1);
@@ -1076,6 +1124,7 @@ void main(){
     const pageColour = () => (pageRGB ? [pageRGB[0] / 255, pageRGB[1] / 255, pageRGB[2] / 255] : dark ? [.078, .078, .11] : [1, 1, 1]);
     let ink = 0, inkWant = 0, inkSince = 0, curInk = NaN, bandK = 0;
     function inkCosts(u) {
+      if (lightGround) return { dark: 0, light: 1 };
       const page = pageColour();
       const cloud = mixv(u.uAmb, u.uLit, .55), cov = clamp(u.uCover, 0, 1) * .7, fog = clamp(u.uFog, 0, 1) * .6;
       let dk = 0, lt = 0;
@@ -1298,6 +1347,7 @@ void main(){
         if (ext) { try { ext.loseContext(); } catch {} }
       },
       canvas,
+      scene: fluid && fluid.set ? fluid : null, // the 2D overlay, so colours, the usage level and the image can change without starting over
     };
     win.addEventListener('resize', onResizeScan);
     // capture: scroll events do not bubble, and the conversation scrolls inside its own container, not the window

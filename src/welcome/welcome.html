@@ -114,12 +114,26 @@
         <div class="txt">
           <p class="kicker"><span class="num">4</span>Step 4 of 5</p>
           <h2 id="s4">Pick a live background</h2>
-          <p>A moving background behind the chat. You can change it, or turn it off, any time in Settings.</p>
-          <div class="choose" role="group" aria-label="Background">
-            <button type="button" class="opt" data-bg="sky" aria-pressed="false"><b>Weather sky</b><span>Follows the real weather and time of day where you are.</span></button>
-            <button type="button" class="opt" data-bg="fluid" aria-pressed="false"><b>Fluid</b><span>Dark coloured smoke that follows your cursor. Nothing to set up.</span></button>
-            <button type="button" class="opt" data-bg="off" aria-pressed="false"><b>No background</b><span>Just the usage bar.</span></button>
+          <p>A moving background behind the chat. Every one is a live preview. You can change it, or turn it off, any time in Settings.</p>
+          <div class="choose gal" role="group" aria-label="Background">
+            <button type="button" class="opt tile" data-bg="sky" aria-pressed="false"><i class="t-pic t-sky"></i><b>Weather sky</b><span>The real weather where you are.</span></button>
+            <button type="button" class="opt tile" data-bg="time" aria-pressed="false"><canvas data-scene="time" aria-hidden="true"></canvas><b>Time of day</b><span>Follows your clock. No place.</span></button>
+            <button type="button" class="opt tile" data-bg="aurora" aria-pressed="false"><canvas data-scene="aurora" aria-hidden="true"></canvas><b>Aurora</b><span>Slow northern lights.</span></button>
+            <button type="button" class="opt tile" data-bg="stars" aria-pressed="false"><canvas data-scene="stars" aria-hidden="true"></canvas><b>Starfield</b><span>Twinkling stars.</span></button>
+            <button type="button" class="opt tile" data-bg="gradient" aria-pressed="false"><canvas data-scene="gradient" aria-hidden="true"></canvas><b>Gradient</b><span>Soft drifting colours.</span></button>
+            <button type="button" class="opt tile" data-bg="rain" aria-pressed="false"><canvas data-scene="rain" aria-hidden="true"></canvas><b>Rain</b><span>Steady rain, dark sky.</span></button>
+            <button type="button" class="opt tile" data-bg="snow" aria-pressed="false"><canvas data-scene="snow" aria-hidden="true"></canvas><b>Snow</b><span>Snow through a blue night.</span></button>
+            <button type="button" class="opt tile" data-bg="desert" aria-pressed="false"><canvas data-scene="desert" aria-hidden="true"></canvas><b>Desert</b><span>Dunes under a dim sun.</span></button>
+            <button type="button" class="opt tile" data-bg="sandstorm" aria-pressed="false"><canvas data-scene="sandstorm" aria-hidden="true"></canvas><b>Sandstorm</b><span>Dunes in a building storm.</span></button>
+            <button type="button" class="opt tile" data-bg="desertmono" aria-pressed="false"><canvas data-scene="desertmono" aria-hidden="true"></canvas><b>Desert, mono</b><span>Black and white only.</span></button>
+            <button type="button" class="opt tile" data-bg="fluid" aria-pressed="false"><i class="t-pic t-fluid"></i><b>Fluid</b><span>Smoke that follows your cursor.</span></button>
+            <button type="button" class="opt tile" data-bg="fluidlight" aria-pressed="false"><i class="t-pic t-fluidlight"></i><b>Fluid, light</b><span>Same smoke on white.</span></button>
+            <button type="button" class="opt tile" data-bg="fluidmono" aria-pressed="false"><i class="t-pic t-fluidmono"></i><b>Fluid, mono</b><span>Black and white only.</span></button>
+            <button type="button" class="opt tile" data-bg="fluidlightmono" aria-pressed="false"><i class="t-pic t-fluidlightmono"></i><b>Fluid, light mono</b><span>Grey smoke on white.</span></button>
+            <button type="button" class="opt tile" data-bg="reactive" aria-pressed="false"><canvas data-scene="reactive" aria-hidden="true"></canvas><b>Usage-reactive</b><span>Calm to red as you near a limit.</span></button>
+            <button type="button" class="opt tile" data-bg="off" aria-pressed="false"><i class="t-pic t-off"></i><b>No background</b><span>Just the usage bar.</span></button>
           </div>
+          <p class="more-bg">A solid colour or your own picture are in Settings, under Appearance.</p>
           <div class="place" id="place" hidden>
             <p class="place-h"><b>Where are you?</b> <span id="place-cur" class="pill warn">No place yet</span></p>
             <p class="place-d">The weather sky needs a place, nothing else. Only the rounded coordinates go to a free weather service (open-meteo.com).</p>
@@ -176,6 +190,7 @@
   <script src="../core/quotas.js"></script>
   <script src="../core/common.js"></script>
   <script src="../core/weather-data.js"></script>
+  <script src="../core/scenes.js"></script>
   <script src="welcome.js"></script>
 </body>
 </html>

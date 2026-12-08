@@ -46,6 +46,35 @@
   // The fluid background (Settings > Appearance > Background) draws its own canvas and borrows everything else (clearing the page
   // backdrops, the text colour, the message-box plate) from the sky, so it is the same files plus its own renderer.
   AM.FLUID_FILES = [...AM.WEATHER_FILES, 'src/core/fluid-sim.js'];
+  // The 2D backgrounds (aurora, stars, gradient, rain, snow, solid, image, usage-reactive) are drawn by scenes.js, on top of the same sky files.
+  AM.SCENE_FILES = [...AM.WEATHER_FILES, 'src/core/scenes.js'];
+
+  // Every background there is. `group` is how Settings sorts them; `scene` means scenes.js draws it. The key that holds the choice is weatherStyle.
+  AM.BG_STYLES = [
+    { id: 'sky', name: 'Weather sky', group: 'Live', desc: 'Your real weather: sun, moon, clouds, rain, snow, fog and lightning, by the hour and the wind.' },
+    { id: 'time', name: 'Time of day', group: 'Live', desc: 'The sky follows the clock: dawn, noon, sunset, stars. No place and no network.' },
+    { id: 'aurora', name: 'Aurora', group: 'Calm', scene: true, desc: 'Slow northern lights over a dark sky.' },
+    { id: 'stars', name: 'Starfield', group: 'Calm', scene: true, desc: 'Twinkling stars, and a shooting star now and then.' },
+    { id: 'gradient', name: 'Gradient', group: 'Calm', scene: true, desc: 'Soft colours drifting into each other. You pick the colours.' },
+    { id: 'rain', name: 'Rain', group: 'Calm', scene: true, desc: 'Steady rain on a dark grey sky. No place needed.' },
+    { id: 'snow', name: 'Snow', group: 'Calm', scene: true, desc: 'Snow falling slowly through a blue night.' },
+    { id: 'desert', name: 'Desert', group: 'Calm', scene: true, desc: 'Dark ochre dunes under a huge dim sun, sand blowing off the crests.' },
+    { id: 'sandstorm', name: 'Sandstorm', group: 'Calm', scene: true, desc: 'The same dunes in a storm that builds and fades, grit streaking across.' },
+    { id: 'desertmono', name: 'Desert, mono', group: 'Calm', scene: true, desc: 'Black and white only: pale dunes under a black sun with a thin halo.' },
+    { id: 'fluid', name: 'Fluid', group: 'Calm', desc: 'Dark coloured smoke that swirls, glows and follows your cursor.' },
+    { id: 'fluidlight', name: 'Fluid, light', group: 'Calm', desc: 'Soft coloured smoke on a white page that follows your cursor. The text turns dark.' },
+    { id: 'fluidmono', name: 'Fluid, mono', group: 'Calm', desc: 'Black and white only: pale smoke swirling on black, following your cursor.' },
+    { id: 'fluidlightmono', name: 'Fluid, light mono', group: 'Calm', desc: 'Black and white only: grey smoke swirling on white, following your cursor. The text turns dark.' },
+    { id: 'reactive', name: 'Usage-reactive', group: 'Smart', scene: true, desc: 'Calm and blue while you have plenty left, amber when you are close, red at the limit. It moves faster the closer you get.' },
+    { id: 'solid', name: 'Solid colour', group: 'Yours', scene: true, desc: 'One colour, nothing moving. Kept dark enough to read.' },
+    { id: 'image', name: 'Your image', group: 'Yours', scene: true, desc: 'A picture from your computer, shaded so the text stays readable. It never leaves your computer.' },
+  ];
+  AM.BG_IDS = AM.BG_STYLES.map((x) => x.id);
+  AM.FLUID_IDS = ['fluid', 'fluidlight', 'fluidmono', 'fluidlightmono']; // all drawn by fluid-sim.js; 'light' = white ground, 'mono' = black and white only
+  AM.BG_SCENES = AM.BG_STYLES.filter((x) => x.scene).map((x) => x.id);
+  AM.DEFAULT_BG_COLOURS = ['#3b2a8c', '#0e7490', '#9d2a6b'];
+  // three '#rrggbb' colours for the Gradient (the Solid colour uses the first); anything else falls back to the default
+  AM.cleanBgColours = (v) => AM.DEFAULT_BG_COLOURS.map((d, i) => (Array.isArray(v) && typeof v[i] === 'string' && /^#[0-9a-fA-F]{6}$/.test(v[i]) ? v[i].toLowerCase() : d));
 
   AM.siteScripts = (host) => {
     const matches = [`https://${host}/*`];
@@ -117,7 +146,8 @@
     weatherPlace: null, // { name, lat, lon }: where the weather is for, coordinates rounded to two decimals
     weatherUnits: 'c', // 'c' | 'f'
     weatherStrength: 1, // 0.2 .. 1: how strongly the sky shows through the page
-    weatherStyle: 'sky', // 'sky' (the real weather) | 'fluid' (a dark, cursor-following fluid simulation)
+    weatherStyle: 'sky', // which background: see AM.BG_STYLES ('sky' = the real weather, 'fluid' = a dark cursor-following simulation, and the 2D ones)
+    bgColours: AM.DEFAULT_BG_COLOURS, // the Gradient's three colours (the Solid colour uses the first)
     panelAutoClose: true, // close the on-page details panel after 10 seconds without any use of it
     resetFormat: 'clock', // how reset times read: 'clock' (resets at 5:23 PM) | 'left' (resets in 3h 20m)
     barEffect: 'none', // an animation for the filled part of the bar: see AM.BAR_EFFECTS
@@ -161,7 +191,8 @@
     weatherPlace: cleanPlace(s && s.weatherPlace),
     weatherUnits: s && s.weatherUnits === 'f' ? 'f' : 'c',
     weatherStrength: typeof (s && s.weatherStrength) === 'number' && isFinite(s.weatherStrength) ? Math.min(1, Math.max(0.2, s.weatherStrength)) : 1,
-    weatherStyle: s && s.weatherStyle === 'fluid' ? 'fluid' : 'sky',
+    weatherStyle: s && AM.BG_IDS.includes(s.weatherStyle) ? s.weatherStyle : 'sky',
+    bgColours: AM.cleanBgColours(s && s.bgColours),
     frostedStrips: !!(s && s.frostedStrips === true),
     barColours: AM.cleanBarColours(s && s.barColours),
     barEffect: AM.BAR_EFFECTS.includes(s && s.barEffect) ? s.barEffect : 'none',

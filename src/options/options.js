@@ -2,22 +2,28 @@
 // [redesign] marks the parts changed for the wide-screen layout (markup only; what each setting does is unchanged).
 const AM = globalThis.Headroom;
 const $ = (s, r = document) => r.querySelector(s);
+const pending = (id) => WN.pending.includes(id);
+const newTag = (id) => (pending(id) ? ' <span class="new-pill">New</span>' : '');
+const pagePill = (pageId) => (pageId !== 'new' && AM.WHATS_NEW.some((x) => x.page === pageId && pending(x.id)) ? ' <span class="new-pill">New</span>' : '');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const main = $('#main');
 let S;
+let WN = { pending: [], seen: {}, titles: [], panelDismissed: false }; // what's new: the features this person has not looked at yet (see core/whatsnew.js)
+let highlightNext = null; // a selector to flash on the next page that renders (the "Open" buttons of the What's new page)
 let page = 'weather';
 let query = '';
 
-// [redesign] The Background choice ('sky' | 'fluid'). the key is `weatherStyle` (see BG_KEY): if your build names it
-// differently, change this one constant. Anything that is not 'fluid' counts as the Weather sky (the default).
-const BG_KEY = 'weatherStyle'; // the setting that picks the background: 'sky' (the weather sky) or 'fluid'
-const bgOf = () => (S && S[BG_KEY] === 'fluid' ? 'fluid' : 'sky');
+// The Background choice: one of AM.BG_STYLES (quotas.js). The key that holds it is `weatherStyle`. Anything unknown counts as the Weather sky.
+const BG_KEY = 'weatherStyle';
+const bgOf = () => (S && AM.BG_IDS.includes(S[BG_KEY]) ? S[BG_KEY] : 'sky');
+const bgName = (id) => (AM.BG_STYLES.find((x) => x.id === id) || { name: 'Weather sky' }).name;
 
 // ---------- pages ----------
 const IC = {
   sun: 'M8 10.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5 M8 1.5v1.5 M8 13v1.5 M1.5 8H3 M13 8h1.5 M3.4 3.4l1 1 M11.6 11.6l1 1 M3.4 12.6l1-1 M11.6 4.4l1-1',
   gauge: 'M2.8 11.5a5.5 5.5 0 1 1 10.4 0 M8 9l2.2-2.2',
   sliders: 'M3 4h10 M3 8h10 M3 12h10 M6 2.5v3 M10 6.5v3 M5 10.5v3',
+  spark: 'M8 1.8l1.5 4.2 4.2 1.5-4.2 1.5L8 13.2 6.5 9 2.3 7.5 6.5 6z',
   chart: 'M3 13.5V8 M8 13.5V2.5 M13 13.5V5.5',
   nerd: 'M8 14.4a6.4 6.4 0 1 0 0-12.8a6.4 6.4 0 1 0 0 12.8 M5.2 8.9a1.9 1.9 0 1 0 0-3.8a1.9 1.9 0 1 0 0 3.8 M10.8 8.9a1.9 1.9 0 1 0 0-3.8a1.9 1.9 0 1 0 0 3.8 M7.1 7h1.8 M5.8 11.2c.6.7 1.4 1 2.2 1s1.6-.3 2.2-1',
   bell: 'M4 11.5h8l-1-1.5V7a3 3 0 0 0-6 0v3z M6.5 13a1.5 1.5 0 0 0 3 0',
@@ -34,7 +40,7 @@ const IC = {
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${IC[n]}"></path></svg>`;
 const PAGES = [
-  { id: 'weather', label: 'Appearance', icon: 'sun', title: 'Appearance', desc: 'How Headroom looks: a living background behind your AI chat (your real weather, or a swirling fluid) and the colours of the usage bar.' },
+  { id: 'weather', label: 'Appearance', icon: 'sun', title: 'Appearance', desc: 'How Headroom looks: a living background behind your AI chat (the real weather, the time of day, an aurora, stars, rain, snow, a gradient, a fluid, your own colour or picture, or one that follows your usage).' },
   { id: 'meter', label: 'Meter', icon: 'gauge', title: 'Meter', desc: 'The thin usage bar along the edge of the page: where it sits, its colours, its effect and the details panel.' },
   { id: 'limits', label: 'Limits', icon: 'sliders', title: 'Estimate limits', desc: 'For sites that show no usage, Headroom counts your messages against limits you set.' },
   { id: 'alerts', label: 'Notifications', icon: 'bell', title: 'Notifications', desc: 'Desktop alerts as a limit fills up and when it resets.' },
@@ -42,11 +48,14 @@ const PAGES = [
   { id: 'data', label: 'Backup and data', icon: 'box', title: 'Backup and data', desc: 'Export your settings, bring them back, or start fresh.' },
   { id: 'help', label: 'Help and debug', icon: 'help', title: 'Help and debug', desc: 'Version, privacy, and the debug log for when a number looks wrong.' },
   { id: 'stats', label: 'Stats for nerds', icon: 'nerd', title: 'Stats for nerds', desc: 'How you use your AI sites: which ones, when, and how close you get to the limits. Counted here in your browser, never any text, never sent anywhere.' },
+  { id: 'new', label: "What's new", icon: 'spark', title: "What's new", desc: 'The features added to Headroom, with a button to each one.' },
 ];
 const INDEX = [
+  ['Background: weather sky, time of day, aurora, starfield, gradient, rain, snow, fluid, solid colour, your own image, usage-reactive', 'weather'], ['Your own image as the background', 'weather'], ['Gradient and solid colour: pick the colours', 'weather'], ['Usage-reactive background: calm to red as you near the limit', 'weather'],
   ['Show the background', 'weather'], ['Close the details panel by itself after 10 seconds', 'meter'], ['Page report: copy the layout of a page to trace a display problem', 'help'], ['Bar colours and presets: pink, neon green and more', 'meter'], ['Bar effect: rainbow, nuclear, pulse, scanner, heartbeat, sparkle animation', 'meter'], ['Background: weather sky or fluid', 'weather'], ['Your place and location', 'weather'], ['City search', 'weather'], ['Temperature units', 'weather'], ['Sky strength', 'weather'],
   ['Frosted strips', 'weather'], ['Try a look: weather, season, time of day', 'weather'], ['Show the meter', 'meter'], ['Meter position: top, bottom, left or right', 'meter'], ['Chat length and cache details', 'meter'],
   ['Stats for nerds: usage stats, messages per day, sites, models, busiest hours', 'stats'], ['Export usage stats as CSV', 'stats'], ['Clear usage stats', 'stats'], ['Limit pressure: how often a limit reached an alert', 'stats'],
+  ["What's new: the latest features, with a button to each", 'new'], ['New features, release notes, changelog', 'new'],
   ['Estimate limits and rules', 'limits'], ['Notification thresholds', 'alerts'], ['Desktop notifications', 'alerts'], ['Add a site', 'sites'],
   ['Export settings', 'data'], ['Import settings', 'data'], ['Restore defaults', 'data'], ['Clear usage data', 'data'], ['Debug log', 'help'], ['Privacy policy', 'help'],
 ];
@@ -103,27 +112,66 @@ function ago(t) {
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
 }
-// [redesign] The two background choices, drawn as preview cards (pictures are CSS, see .thumb in options.css).
-const BGS = [
-  ['sky', 'Weather sky', 'Your real weather: sun, moon, clouds, rain, snow, fog and lightning, by the hour and the wind.'],
-  ['fluid', 'Fluid', 'Dark coloured smoke that swirls, glows and follows your cursor. Needs no place.'],
-];
-const thumb = (v) => v === 'fluid'
-  ? '<span class="thumb th-fluid"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>'
-  : '<span class="thumb th-sky"><i class="sun"></i><i class="cl c1"></i><i class="cl c2"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>';
+// The backgrounds, drawn as a gallery of live previews: the weather sky and the fluid are CSS pictures (see .thumb in options.css), the rest are small
+// canvases that Scenes.preview() animates while they are on screen. Sorted into groups.
+const BG_GROUPS = [['Live', 'Follow the real world'], ['Calm', 'Atmosphere, nothing to set up'], ['Smart', 'Tells you something'], ['Yours', 'Your colour, your picture']];
+const thumb = (v) => AM.FLUID_IDS.includes(v)
+  ? '<span class="thumb th-fluid' + (/light/.test(v) ? ' th-fluidlight' : '') + (/mono/.test(v) ? ' th-mono' : '') + '"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>'
+  : v === 'sky'
+    ? '<span class="thumb th-sky"><i class="sun"></i><i class="cl c1"></i><i class="cl c2"></i><span class="tw"><b></b><s></s><s class="r"></s></span></span>'
+    : `<span class="thumb th-live"><canvas data-scene="${v}" aria-hidden="true"></canvas><span class="tw"><b></b><s></s><s class="r"></s></span></span>`;
 function bgPicker(bg) {
-  return `<div class="bgpick" role="radiogroup" aria-label="Background">${BGS.map(([v, name, d]) => `
+  const tile = ({ id: v, name, desc }) => `
     <label class="bgopt">
       <input type="radio" name="${BG_KEY}" data-k="${BG_KEY}" value="${v}" ${bg === v ? 'checked' : ''}>
       <span class="bg-in">
         ${thumb(v)}
         <span class="bg-body">
-          <span class="bg-top"><span class="bg-name">${name}</span><span class="bg-sel" aria-hidden="true"><span class="radio"></span><span class="on">Selected</span><span class="off">Choose</span></span></span>
-          <span class="bg-desc">${d}</span>
+          <span class="bg-top"><span class="bg-name">${esc(name)}</span><span class="bg-sel" aria-hidden="true"><span class="radio"></span><span class="on">Selected</span><span class="off">Choose</span></span></span>
+          <span class="bg-desc">${esc(desc)}</span>
         </span>
       </span>
-    </label>`).join('')}</div>`;
+    </label>`;
+  return `<div class="bgpicker" role="radiogroup" aria-label="Background">${BG_GROUPS.map(([g, hint]) => `<div class="bg-group"><div class="bg-gh"><h3>${g}</h3><span>${hint}</span></div><div class="bgpick gal">${AM.BG_STYLES.filter((x) => x.group === g).map(tile).join('')}</div></div>`).join('')}</div>`;
 }
+// small live previews: one canvas each, driven by Scenes.preview() and stopped when the page re-renders
+let previews = [], previewSeq = 0;
+const stopPreviews = () => { for (const p of previews) { try { p.p.destroy(); } catch {} } previews = []; };
+async function mountPreviews() {
+  const my = ++previewSeq;
+  stopPreviews();
+  if (!AM.Scenes || page !== 'weather' || query.trim()) return;
+  let image = null;
+  try { const v = (await chrome.storage.local.get('bg.image'))['bg.image']; if (v && v.data) image = await AM.Scenes.decodeImage(v.data); } catch { /* no picture: the tile shows the plain dark one */ }
+  if (my !== previewSeq) return;
+  const colours = AM.cleanBgColours(S.bgColours), lv = $('#react-level');
+  for (const cv of document.querySelectorAll('canvas[data-scene]')) {
+    const demo = cv.hasAttribute('data-demo');
+    const p = AM.Scenes.preview(cv, cv.dataset.scene, { colours, image, level: demo && lv ? Number(lv.value) / 100 : 0, autoLevel: !demo });
+    if (p) previews.push({ el: cv, p });
+  }
+}
+const previewSet = (o, onlyDemo) => { for (const { el, p } of previews) if (!onlyDemo || el.hasAttribute('data-demo')) p.set(o); };
+
+// Gradient and Solid colour: three colours, with presets. The Solid colour only uses the first.
+const BG_PRESETS = [['dusk', 'Dusk', ['#3b2a8c', '#0e7490', '#9d2a6b']], ['ocean', 'Ocean', ['#0b3d91', '#0e7490', '#1b998b']], ['ember', 'Ember', ['#8c2a2a', '#b4531a', '#5b1f6b']], ['forest', 'Forest', ['#14532d', '#0f766e', '#365314']], ['candy', 'Candy', ['#9d2a6b', '#6d28d9', '#0e7490']], ['mono', 'Mono', ['#2a2d36', '#3a3f4d', '#1c1e26']]];
+const sameBg = (a, b) => a.every((c, i) => c === b[i]);
+function bgColourCard() {
+  const cur = AM.cleanBgColours(S.bgColours);
+  const presets = BG_PRESETS.map(([id, label, c]) => `<button type="button" class="preset" data-act="bgPreset" data-preset="${id}" aria-pressed="${sameBg(cur, c)}"><span class="preset-dots" aria-hidden="true">${c.map((x) => `<i style="background:${x}"></i>`).join('')}</span><span>${esc(label)}</span></button>`).join('');
+  const rows = cur.map((c, i) => `<div class="colour-row"><label for="bgc-${i}"><b>Colour ${i + 1}</b> <span class="muted">${i === 0 ? 'also the Solid colour' : 'Gradient only'}</span></label><span class="colour-in"><input type="color" id="bgc-${i}" data-bgcol="${i}" value="${c}"><code id="bgcv-${i}">${c}</code></span></div>`).join('');
+  return card('Colours', `
+    ${row('Presets', 'One click, then fine-tune below.', `<div class="presets" role="group" aria-label="Colour presets">${presets}</div>`, 'stack')}
+    ${row('Your own colours', 'Very bright colours are pulled down to a darker shade, so the text on top stays readable.', `<div class="colours">${rows}</div>`, 'stack')}`, { icon: 'drop', sub: 'For the Gradient and the Solid colour.', attrs: 'data-for="gradient solid"' });
+}
+function bgImageCard(img) {
+  const prev = img && img.data ? `<img class="bg-prev" alt="The picture used as the background" src="data:image/jpeg;base64,${img.data}">` : '<div class="muted">No picture yet.</div>';
+  return card('Your image', `
+    ${row('Picture', 'Any photo or wallpaper. It is shrunk to fit, shaded so the text stays readable, and kept on this computer only: it is never uploaded.', `${prev}<div class="row"><button class="btn primary" type="button" data-act="bgImagePick">${img && img.data ? 'Choose another…' : 'Choose an image…'}</button>${img && img.data ? '<button class="btn" type="button" data-act="bgImageRemove">Remove it</button>' : ''}<input type="file" id="bg-file" accept="image/*" hidden></div><div id="bg-msg" class="muted" role="status"></div>`, 'stack')}`, { icon: 'info', sub: 'For Your image only.', attrs: 'data-for="image"' });
+}
+const reactiveCard = () => card('Try it', `
+    ${row('Pretend you have used…', 'Drag to see the background at different levels. The real one follows your fullest meter, on whichever AI site you are looking at.', `<input type="range" id="react-level" min="0" max="100" step="1" value="30" aria-label="Pretend usage level"><div class="muted" id="react-v">30%</div>`, 'stack')}
+    <div class="react-demo"><canvas data-scene="reactive" data-demo aria-hidden="true"></canvas></div>`, { icon: 'gauge', sub: 'For the Usage-reactive background only.', attrs: 'data-for="reactive"' });
 // The weather sky is on but has no place: it would show nothing, so asking for the place comes first, at the top of the page.
 const needPlace = () => !!S && S.weather !== false && bgOf() === 'sky' && !S.weatherPlace;
 function placeCta() {
@@ -138,8 +186,8 @@ function placeCta() {
 // after a render that now shows the banner (or the place card): put the cursor in the city box
 const focusCity = () => { const i = $('#city'); if (i) { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); } };
 async function weatherPage() {
-  const got = await chrome.storage.local.get(['weather.data', 'weather.error']);
-  const data = got['weather.data'] || null, err = got['weather.error'] || null;
+  const got = await chrome.storage.local.get(['weather.data', 'weather.error', 'bg.image']);
+  const data = got['weather.data'] || null, err = got['weather.error'] || null, bgImg = got['bg.image'] || null;
   const place = S.weatherPlace;
   const d = data ? AM.WEATHER.describe(data, S.weatherUnits, null) : null;
   const f = S.weatherForce || {};
@@ -161,7 +209,7 @@ async function weatherPage() {
   <section class="card hero" aria-labelledby="h-bg">
     ${row('Show the background', 'A background behind the chat on the AI sites you use. It never blocks the page or your clicks.', sw('weather', 'On', S.weather), 'master')}
     <div class="hero-pick">
-      <div class="hero-h"><h2 class="card-t" id="h-bg">Background</h2><p class="card-d">Pick one. Only one is active at a time.</p></div>
+      <div class="hero-h"><h2 class="card-t" id="h-bg">Background${newTag('backgrounds')}</h2><p class="card-d">Pick one. Only one is active at a time. Every one is kept dark enough that the text stays readable.</p></div>
       ${bgPicker(bg)}
     </div>
   </section>
@@ -179,7 +227,7 @@ async function weatherPage() {
       ${row('Units', '', seg('weatherUnits', [['c', '°C'], ['f', '°F']], S.weatherUnits, 'Temperature units'))}`, { icon: 'sun', sub: 'Refreshed every 20 minutes in the background.', attrs: 'data-sky-only' }),
     card('Look', `
       ${row('Sky strength', 'How strongly the background shows through the page. Text on it switches between dark and white on its own, so it stays readable at any setting.', `<input type="range" min="20" max="100" step="5" value="${Math.round(S.weatherStrength * 100)}" data-k="weatherStrength" data-div="100" aria-label="Sky strength"><div class="muted" id="strv">${Math.round(S.weatherStrength * 100)}%</div>`)}
-      ${row('Frosted strips', 'Blur the page behind the header and the strip around the message box, so text scrolling under them stays hidden while the background still shows. Off by default.', sw('frostedStrips', 'On', S.frostedStrips))}`, { icon: 'drop', sub: 'For both backgrounds.' }),
+      ${row('Frosted strips', 'Blur the page behind the header and the strip around the message box, so text scrolling under them stays hidden while the background still shows. Off by default.', sw('frostedStrips', 'On', S.frostedStrips))}`, { icon: 'drop', sub: 'For every background.' }),
     card('Try a look', `
       ${row('Weather and time', 'See any weather, season or hour on your pages, for testing. Live shows the real thing.', `
         <div class="pick3">
@@ -188,7 +236,10 @@ async function weatherPage() {
           <label class="fld"><span>Time of day</span>${sel('f-t', TODS, typeof f.tod === 'number' ? String(f.tod) : 'live')}</label>
         </div>
         <div class="row"><button class="btn sm" type="button" data-act="live">Back to live</button></div>`, 'stack')}`, { icon: 'wand', sub: 'For the Weather sky only.', attrs: 'data-sky-only' }),
-    card('With Fluid selected', `<div class="set-row"><div class="set-l"><div class="set-d">The Fluid needs no place. Your place, units, Right now and Try a look are for the Weather sky, so they are hidden while Fluid is selected. Sky strength and Frosted strips still apply.</div></div></div>`, { icon: 'info', attrs: 'data-fluid-only' }),
+    bgColourCard(),
+    bgImageCard(bgImg),
+    reactiveCard(),
+    card('About this background', `<div class="set-row"><div class="set-l"><div class="set-d">This background needs no place and fetches nothing. Your place, units, Right now and Try a look are for the Weather sky only, so they are hidden. Sky strength and Frosted strips still apply. The Time of day sky follows your computer's clock; with a place set it also uses the real sunrise and sunset.</div></div></div>`, { icon: 'info', attrs: 'data-for="time aurora stars gradient rain snow fluid fluidlight fluidmono fluidlightmono solid image reactive"' }),
     card('What leaves your computer', `<div class="set-row stack"><div class="set-c"><div class="note">Only the <b>rounded coordinates</b> of the place you choose (about 1&nbsp;km) go to <b>open-meteo.com</b>, a free weather service, to ask for the forecast. Your location is never sent anywhere else, never tied to who you are, and the place is not part of exported settings. If you type a city name, that text is sent to Open-Meteo's free geocoding service to find the place. Turn the weather off and nothing is sent.</div></div></div>`, { icon: 'lock' }),
   )}
   </div>`;
@@ -269,6 +320,34 @@ async function pageReport() {
     if (!ok) { const b = $('#rtext'); if (b) { b.focus(); b.select(); } }
     say(ok ? 'Copied the report from ' + (r.host || 'that tab') + '. Paste it where you were asked for it. (It is also in the box below.)' : 'Chrome did not allow copying, so the report is in the box below: it is selected, press Ctrl+C.');
   } catch (e) { say('Could not get the report (' + String((e && e.message) || e).slice(0, 80) + ').'); }
+}
+function setBgColour(i, value) {
+  if (!(i >= 0 && i < 3)) return;
+  const cur = AM.cleanBgColours(S.bgColours); cur[i] = value;
+  S.bgColours = AM.cleanBgColours(cur);
+  save();
+}
+// A picture for the "Your image" background: shrunk to at most 1600 px and saved as JPEG (kept under about 900 KB), in this computer's storage only.
+async function bgImageSet(file) {
+  const say = (t) => { const m = $('#bg-msg'); if (m) m.textContent = t; };
+  if (!file || !/^image\//.test(file.type || '')) return say('That is not a picture. Choose a JPG, PNG or WebP image.');
+  if (file.size > 30e6) return say('That file is too large. Choose one under 30 MB.');
+  say('Working on it…');
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
+    try { bmp.close(); } catch {}
+    let q = 0.82, blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
+    while (blob && blob.size > 900e3 && q > 0.4) { q -= 0.1; blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q)); }
+    if (!blob) return say('Could not read that picture.');
+    const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = rej; fr.readAsDataURL(blob); });
+    await chrome.storage.local.set({ 'bg.image': { v: 1, data, w, h, t: Date.now() } });
+    S[BG_KEY] = 'image'; S.weather = true; await saveNow();
+    status('Picture saved');
+    return render();
+  } catch (e) { say('Could not use that picture (' + String((e && e.message) || e).slice(0, 60) + ').'); }
 }
 function setColour(level, value) {
   if (!AM.BAR_LEVELS.includes(level)) return;
@@ -452,6 +531,21 @@ async function statsPage() {
       perSite, perModel, limitCard, tools)}`;
 }
 
+// ---------- what's new ----------
+const verLabel = (v) => v.split('.').slice(0, 3).join('.');
+async function newPage() {
+  const groups = [];
+  for (const it of AM.WHATS_NEW) { let g = groups.find((x) => x.v === it.since); if (!g) groups.push((g = { v: it.since, items: [] })); g.items.push(it); }
+  const body = groups.map((g) => card('Headroom ' + esc(verLabel(g.v)), g.items.map((it) => {
+    const go = it.page === 'new' ? '' : `<button type="button" class="btn sm" data-act="newGo" data-id="${esc(it.id)}">Open</button>`;
+    return `<div class="set-row new-item"><div class="set-l"><div class="set-t">${esc(it.title)}${newTag(it.id)}</div><div class="set-d">${esc(it.text)}</div></div><div class="set-c">${go}</div></div>`;
+  }).join(''), { icon: 'spark', sub: g.items.some((x) => pending(x.id)) ? 'New since your last version.' : '' })).join('');
+  const bar = WN.pending.length
+    ? `<div class="new-bar" role="status"><span>${WN.pending.length} new ${WN.pending.length === 1 ? 'feature' : 'features'} since your last version.</span><button type="button" class="btn sm" data-act="newAllSeen">Mark all as seen</button></div>`
+    : `<div class="new-bar" role="status"><span>You have seen everything. New features will show up here.</span></div>`;
+  return `${head(PAGES.find((p) => p.id === 'new'))}${bar}${grid(body)}`;
+}
+
 // ---------- bar effects ----------
 { const st = document.createElement('style'); st.textContent = AM.BAR_FX_CSS || ''; document.head.append(st); } // the same animations as the bar on the page
 const FX_LIST = [['none', 'Off', 'A plain bar'], ['rainbow', 'Rainbow', 'A smooth RGB colour cycle'], ['nuclear', 'Nuclear', 'Glowing neon that flickers'], ['pulse', 'Pulse', 'Breathes in brightness'],
@@ -461,7 +555,7 @@ function fxCard() {
   const cur = AM.cleanBarColours(S.barColours);
   const vars = AM.BAR_LEVELS.map((k) => '--hr-' + k + ':' + (cur[k] || COLOUR_DEFAULTS[k]) + ';--hr-bf-' + k + ':' + AM.beatFilter(cur[k] || COLOUR_DEFAULTS[k])).join(';');
   const tiles = FX_LIST.map(([id, label, desc]) => `<label class="fx-tile"><input type="radio" name="barEffect" data-k="barEffect" value="${id}" ${S.barEffect === id ? 'checked' : ''}><span class="fx-in"><span class="fxdemo" ${id === 'none' ? '' : `data-fx="${id}"`} style="${vars}" aria-hidden="true"><i class="fill f-ok"></i></span><b>${esc(label)}</b><em>${esc(desc)}</em></span></label>`).join('');
-  return card('Bar effect', `<div class="sbody"><div class="fx-grid" role="radiogroup" aria-label="Bar effect">${tiles}</div>
+  return card('Bar effect' + newTag('bar-effects'), `<div class="sbody"><div class="fx-grid" role="radiogroup" aria-label="Bar effect">${tiles}</div>
     <p class="muted fx-note">Rainbow and Nuclear paint the bar in their own colours; the others use your colours above. Every effect gets faster as you get closer to a limit, and stays still if your system asks for reduced motion. The shapes (dot, half dot, triangle, square) still show the level.</p></div>`, { icon: 'gauge', sub: 'An animation for the filled part of the bar, on every site.' });
 }
 
@@ -489,7 +583,7 @@ function colourCard() {
     return `<button type="button" class="preset" data-act="colourPreset" data-preset="${id}" aria-pressed="${sameColours(cur, c)}"><span class="preset-dots" aria-hidden="true">${dots}</span><span>${esc(label)}</span></button>`;
   }).join('');
   const rows = colourLevels().map(([k, label, when]) => `<div class="colour-row"><label for="col-${k}"><b>${label}</b> <span class="muted" data-range="${k}">${when}</span></label><span class="colour-in"><input type="color" id="col-${k}" data-colour="${k}" value="${cur[k] || COLOUR_DEFAULTS[k]}"><code id="colv-${k}">${cur[k] || 'default'}</code></span></div>`).join('');
-  return card('Bar colours', `
+  return card('Bar colours' + newTag('bar-colours'), `
     ${row('Presets', 'One click, then fine-tune below. The levels also differ by shape (dot, half dot, triangle, square), so colour is never the only signal.', `<div class="presets" role="group" aria-label="Colour presets">${presets}</div>`, 'stack')}
     ${row('Your own colours', 'Pick any colour for each level of the bar and the details panel. The ranges follow your notification thresholds (Settings > Notifications).', `<div class="colours">${rows}</div><div class="row"><button class="btn sm" type="button" data-act="colourReset">Back to the default colours</button></div>`, 'stack')}`, { icon: 'gauge', sub: 'The usage bar and its panel, on every site.' });
 }
@@ -657,9 +751,10 @@ function navStatus(id) {
   if (!S) return '';
   try {
     switch (id) {
-      case 'weather': return !S.weather ? 'Off' : bgOf() === 'fluid' ? 'Fluid' : S.weatherPlace ? 'Weather sky · ' + String(S.weatherPlace.name || 'your place').split(',')[0] : 'Weather sky · no place yet';
+      case 'weather': return !S.weather ? 'Off' : bgOf() !== 'sky' ? bgName(bgOf()) : S.weatherPlace ? 'Weather sky · ' + String(S.weatherPlace.name || 'your place').split(',')[0] : 'Weather sky · no place yet';
       case 'meter': return S.widget ? (EDGE[S.meterStyle] || 'Top edge') + (S.barEffect && S.barEffect !== 'none' ? ' \u00B7 ' + fxName(S.barEffect) : '') : 'Off';
       case 'stats': return 'Sites, hours, models';
+      case 'new': return WN.pending.length ? WN.pending.length + ' new' : 'Everything seen';
       case 'limits': { const n = editable().reduce((a, { id: q }) => a + (S.quotas[q] || AM.defaultQuotasFor(q, S)).length, 0); return n + ' rule' + (n === 1 ? '' : 's'); }
       case 'alerts': return S.notify ? 'At ' + S.thresholds.map((x) => x + '%').join(', ') : 'Off';
       case 'sites': return S.customSites.length ? S.customSites.length + ' added' : 'None added';
@@ -671,10 +766,11 @@ function navStatus(id) {
 }
 function navListHtml() {
   const q = query.trim().toLowerCase();
-  return GROUPS.map(([g, ids]) => `<div class="nav-g"><div class="nav-gh" aria-hidden="true">${g}</div>${ids.map((id) => {
+  const groups = WN.pending.length ? [['New', ['new']], ...GROUPS] : GROUPS.map(([g, ids]) => (g === 'Manage' ? [g, [...ids, 'new']] : [g, ids]));
+  return groups.map(([g, ids]) => `<div class="nav-g"><div class="nav-gh" aria-hidden="true">${g}</div>${ids.map((id) => {
     const p = PAGES.find((x) => x.id === id);
     const st = navStatus(id);
-    return `<a href="#${p.id}" ${page === p.id && !q ? 'aria-current="page"' : ''}>${ic(p.icon)}<span class="nav-tx"><span class="nav-l">${esc(p.label)}</span>${st ? `<span class="nav-s">${esc(st)}</span>` : ''}</span></a>`;
+    return `<a href="#${p.id}" ${page === p.id && !q ? 'aria-current="page"' : ''}>${ic(p.icon)}<span class="nav-tx"><span class="nav-l">${esc(p.label)}${pagePill(p.id)}</span>${st ? `<span class="nav-s">${esc(st)}</span>` : ''}</span></a>`;
   }).join('')}</div>`).join('');
 }
 function navHtml() {
@@ -704,18 +800,35 @@ function resultsHtml() {
     (cards.length ? grid(...cards) : grid(card('', '<div class="set-row"><div class="muted">Nothing matches. Try “weather”, “limit” or “bar”.</div></div>')));
 }
 let renderSeq = 0;
+function flash(sel) {
+  const e = document.querySelector(sel);
+  if (!e) return;
+  e.scrollIntoView({ block: 'center' });
+  e.classList.add('hl');
+  setTimeout(() => e.classList.remove('hl'), 3600);
+}
 async function render() {
   if (snakeGame) { snakeGame.destroy(); snakeGame = null; }
+  stopPreviews();
   const keepSearch = document.activeElement && document.activeElement.id === 'nav-q' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const keepNav = navFocus(); // [redesign] keep keyboard focus on the sidebar link
   $('#nav').innerHTML = navHtml();
   revealCurrent(); // [redesign]
   refocusNav(keepNav); // [redesign]
   if (keepSearch) { const n = $('#nav-q'); n.focus(); n.setSelectionRange(...keepSearch); }
-  const pages = { weather: weatherPage, meter: meterPage, stats: statsPage, limits: limitsPage, alerts: alertsPage, sites: sitesPage, data: dataPage, help: helpPage };
+  const pages = { new: newPage, weather: weatherPage, meter: meterPage, stats: statsPage, limits: limitsPage, alerts: alertsPage, sites: sitesPage, data: dataPage, help: helpPage };
   const my = ++renderSeq;
+  try { WN = await AM.whatsNew.load(); } catch { /* the page still works without it */ }
   const html = query.trim() ? resultsHtml() : await pages[page]();
-  if (my === renderSeq) main.innerHTML = html; // a slower, older render must never overwrite a newer one
+  if (my === renderSeq) {
+    main.innerHTML = html; // a slower, older render must never overwrite a newer one
+    // looking at a page is what makes its new features 'seen' (the tags stay on this view, and are gone the next time)
+    const looked = query.trim() ? [] : AM.WHATS_NEW.filter((x) => x.page === page && x.page !== 'new' && pending(x.id)).map((x) => x.id);
+    if (looked.length) AM.whatsNew.markSeen(looked).catch(() => {});
+    if (page === 'new' && !query.trim() && pending('whats-new')) AM.whatsNew.markSeen(['whats-new']).catch(() => {});
+    if (highlightNext) { const sel = highlightNext; highlightNext = null; flash(sel); }
+    if (page === 'weather') mountPreviews();
+  }
 }
 function go(id) { query = ''; page = PAGES.some((p) => p.id === id) ? id : 'weather'; history.replaceState(null, '', '#' + page); render(); scrollTo(0, 0); }
 
@@ -744,8 +857,13 @@ document.addEventListener('click', async (e) => {
     case 'refresh': { status('Refreshing…'); try { await chrome.runtime.sendMessage({ type: 'headroom:weatherNow' }); } catch {} return render(); }
     case 'pageReport': return pageReport();
     case 'colourPreset': { const p = BAR_PRESETS.find((x) => x[0] === act.dataset.preset); if (!p) return; S.barColours = AM.cleanBarColours(p[2]); await saveNow(); status('Bar colours: ' + p[1]); return render(); }
+    case 'bgPreset': { const p = BG_PRESETS.find((x) => x[0] === act.dataset.preset); if (!p) return; S.bgColours = AM.cleanBgColours(p[2]); await saveNow(); status('Colours: ' + p[1]); return render(); }
+    case 'bgImagePick': { const f = $('#bg-file'); if (f) f.click(); return; }
+    case 'bgImageRemove': await chrome.storage.local.remove('bg.image'); if (bgOf() === 'image') { S[BG_KEY] = 'gradient'; await saveNow(); } status('Picture removed'); return render();
     case 'colourReset': S.barColours = {}; await saveNow(); status('Default bar colours'); return render();
     case 'claudeImport': return claudeImport();
+    case 'newGo': { const it = AM.whatsNew.byId(act.dataset.id); if (!it) return; highlightNext = it.where || null; AM.whatsNew.markSeen([it.id]).catch(() => {}); return go(it.page); }
+    case 'newAllSeen': await AM.whatsNew.markAllSeen(); return render();
     case 'snakePlay': return snakeToggle();
     case 'statsRange': statsRange = Number(act.dataset.v) || 30; return render();
     case 'statsExport': {
@@ -809,6 +927,8 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.closest('#quotas') && t.dataset.f) return commitQuotas();
   if (t.id === 'f-w' || t.id === 'f-s' || t.id === 'f-t') return pickForce();
+  if (t.id === 'bg-file') { const f = t.files && t.files[0]; t.value = ''; return f && bgImageSet(f); }
+  if (t.dataset && t.dataset.bgcol != null) { setBgColour(Number(t.dataset.bgcol), t.value); return render(); }
   if (t.dataset && t.dataset.colour) { setColour(t.dataset.colour, t.value); return render(); } // the picker has closed: refresh the presets' pressed state
   if (t.dataset && t.dataset.thr) return applyThresholds(true);
   const k = t.dataset && t.dataset.k;
@@ -825,6 +945,8 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.id === 'react-level') { const v = $('#react-v'); if (v) v.textContent = t.value + '%'; return previewSet({ level: Number(t.value) / 100 }, true); }
+  if (t.dataset && t.dataset.bgcol != null) { setBgColour(Number(t.dataset.bgcol), t.value); const v = $('#bgcv-' + t.dataset.bgcol); if (v) v.textContent = t.value; return previewSet({ colours: AM.cleanBgColours(S.bgColours) }); } // live: the tiles and open tabs follow while you drag
   if (t.dataset && t.dataset.colour) { setColour(t.dataset.colour, t.value); const v = $('#colv-' + t.dataset.colour); if (v) v.textContent = t.value; return; } // live: open tabs follow while you drag
   if (t.dataset && t.dataset.thr) return applyThresholds(false); // live: the bar colours and their ranges follow every valid edit
   if (t.dataset && t.dataset.k === 'weatherStrength') {
@@ -843,7 +965,8 @@ const typing = () => { const a = document.activeElement; return !!a && a.closest
 let logRenderT = 0, statsT = 0;
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== 'local') return;
-  // Settings changed somewhere else (the bar dragged to another edge, "Turn off weather" in the on-page panel, a second
+  if (c[AM.whatsNew.KEY]) { WN = AM.whatsNew.clean(c[AM.whatsNew.KEY].newValue); refreshNav(); if (page === 'new' && !query) render(); }
+  // Settings changed somewhere else (the bar dragged to another edge, "Turn off background" in the on-page panel, a second
   // Settings tab). Take over just the keys that changed there, so this page never writes an old value back on its next save.
   if (c.settings && S && !written.includes(canon(c.settings.newValue))) {
     const nv = c.settings.newValue || {}, ov = c.settings.oldValue || {};
@@ -867,6 +990,7 @@ chrome.storage.onChanged.addListener((c, area) => {
   const { settings: s } = await chrome.storage.local.get('settings');
   S = AM.mergeSettings(s);
   page = PAGES.some((p) => p.id === location.hash.slice(1)) ? location.hash.slice(1) : 'weather';
+  try { WN = await AM.whatsNew.load(); } catch { /* none yet */ }
   render();
 })();
 
