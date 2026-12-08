@@ -553,7 +553,7 @@ void main(){
     const lsheet = doc.createElement('style');
     lsheet.setAttribute('data-headroom', 'weather-layer');
     const layerCss = (css) => { lsheet.textContent += '@layer headroom-first{' + css + '}'; };
-    layerCss(BASE_CSS);
+    layerCss(BASE_CSS.split(':root[data-hr-ink')[0]);
     rootEl.insertBefore(lsheet, doc.head || rootEl.firstChild);
     let destroyed = false;
     // ---- islands: elements that keep a background of their own (see the ink rule above) ----
