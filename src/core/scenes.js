@@ -327,10 +327,12 @@
       moon.addColorStop(0, 'rgba(150,170,205,0.2)'); moon.addColorStop(1, 'rgba(150,170,205,0)');
       ctx.fillStyle = moon; ctx.fillRect(0, 0, w, h);
       ctx.drawImage(land, 0, h * 0.28, w, h * 0.72);
-      const gust = Math.sin(t * 0.17) * 0.6 + Math.sin(t * 0.53) * 0.25, m = 60 * sc;
+      // One wind, always blowing the same way (left to right), gusting between a breeze and a steady push. The distance a flake has blown is the
+      // integral of that speed, so a gust changes how fast it drifts and never makes it jump.
+      const m = 60 * sc, blown = 16 * t + 14 * (0.6 * (1 - Math.cos(t * 0.17)) / 0.17 + 0.25 * (1 - Math.cos(t * 0.53)) / 0.53);
       for (const f of flakes) {
-        const d = f.d * sc, span = h + d * 2, y = ((f.y * span + t * f.v * sc) % span) - d, drift = (14 + 22 * gust) * sc * (0.3 + f.z);
-        let x = ((f.x * w + t * drift + Math.sin(t * f.f + f.ph) * f.amp * sc + m) % (w + 2 * m) + w + 2 * m) % (w + 2 * m) - m;
+        const d = f.d * sc, span = h + d * 2, y = ((f.y * span + t * f.v * sc) % span) - d, drift = blown * sc * (0.3 + f.z);
+        let x = ((f.x * w + drift + Math.sin(t * f.f + f.ph) * f.amp * sc + m) % (w + 2 * m) + w + 2 * m) % (w + 2 * m) - m;
         ctx.globalAlpha = f.a * (f.blur ? 1 : 0.55 + 0.45 * Math.sin(t * 1.7 + f.ph * 3) * 0.3 + 0.35);
         ctx.drawImage(spr, x - d / 2, y - d / 2, d, d);
       }
@@ -742,7 +744,8 @@
     const draw = MAKERS[kind]();
     const env = { colours: opts.colours, level: opts.level || 0, image: opts.image || null, still: false };
     let strength = clamp(+opts.strength || 1, 0.2, 1);
-    let W = 0, H = 0, raf = 0, last = 0, t0 = performance.now(), destroyed = false, drawn = false;
+    let speed = clamp(+opts.speed || 1, 0.25, 2); // Motion speed: the scene's clock runs at this multiple, so a change never makes the picture jump
+    let W = 0, H = 0, raf = 0, last = 0, vt = 0, vLast = null, destroyed = false, drawn = false;
     const reduceMq = win.matchMedia('(prefers-reduced-motion: reduce)');
     const still = () => reduceMq.matches || !FPS[kind];
 
@@ -756,8 +759,9 @@
     function render(now) {
       if (destroyed || !W) return;
       env.still = still();
+      vt += vLast == null ? 0 : clamp((now - vLast) / 1000, 0, 0.5) * speed; vLast = now; // a long pause (hidden tab) never jumps the scene
       try {
-        draw(ctx, W, H, env.still ? 30 : (now - t0) / 1000, env);
+        draw(ctx, W, H, env.still ? 30 : vt, env);
         if (strength < 1) { ctx.fillStyle = 'rgba(0,0,0,' + ((1 - strength) * 0.88).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); } // Sky strength dims the picture
         drawn = true;
       } catch (e) {
@@ -787,6 +791,7 @@
         if (o.colours) env.colours = o.colours;
         if (typeof o.level === 'number') env.level = o.level;
         if ('image' in o) env.image = o.image || null;
+        if (typeof o.speed === 'number' && isFinite(o.speed)) speed = clamp(o.speed, 0.25, 2);
         if (still() || !raf) render(performance.now());
       },
       destroy() {

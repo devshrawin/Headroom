@@ -1,9 +1,9 @@
-# Ready for the next store update (2.2.3)
+# Ready for the next store update (2.3.1)
 
 Everything below is prepared. Nothing here is live until it is pasted into the Chrome Web Store dashboard and the GitHub repo settings.
 
 ## Chrome Web Store
-- **Package:** `npm run store-zip` -> `release/<date>/headroom-2.2.3.zip`
+- **Package:** `npm run store-zip` -> `release/<date>/headroom-2.3.1.zip`
 - **Screenshots (1280x800, `docs/store/assets/`):** `1-clear-day.png`, `2-sunset-details.png`, `3-aurora.png`, `4-usage-reactive.png`, `5-settings-backgrounds.png` (rebuild: `node tools/store-shots/shots.mjs`)
 - **Promo tile / marquee:** `promo-tile-440x280.png`, `marquee-1400x560.png` (unchanged)
 - **Description:** `docs/store/paste-ready.txt` (a new "A background that fits your mood" paragraph is added)

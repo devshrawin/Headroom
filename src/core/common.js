@@ -402,7 +402,7 @@
   AM.buildExport = (settings, version, now = new Date()) => {
     const s = AM.mergeSettings(settings);
     const keep = {};
-    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'weatherStyle', 'bgColours', 'frostedStrips', 'barColours', 'barEffect', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
+    for (const k of ['widget', 'chatStats', 'meterStyle', 'notify', 'thresholds', 'debug', 'weather', 'weatherUnits', 'weatherStrength', 'bgSpeed', 'weatherStyle', 'bgColours', 'frostedStrips', 'barColours', 'barEffect', 'panelAutoClose', 'resetFormat', 'quotas', 'customSites']) keep[k] = s[k]; // never the place: that is where you are
     return { app: 'headroom', format: 1, version: version || '', exportedAt: now.toISOString(), settings: keep };
   };
 
@@ -429,6 +429,7 @@
     if (AM.BAR_EFFECTS.includes(s.barEffect)) out.barEffect = s.barEffect;
     if (s.barColours && typeof s.barColours === 'object' && !Array.isArray(s.barColours)) out.barColours = AM.cleanBarColours(s.barColours);
     if (typeof s.weatherStrength === 'number' && isFinite(s.weatherStrength)) out.weatherStrength = Math.min(1, Math.max(0.2, s.weatherStrength));
+    if (num(s.bgSpeed)) out.bgSpeed = Math.min(2, Math.max(0.25, s.bgSpeed));
     if (Array.isArray(s.thresholds)) {
       const t = s.thresholds.filter((n) => num(n) && n > 0 && n <= 100).slice(0, 10);
       if (t.length) out.thresholds = t;

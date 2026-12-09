@@ -147,7 +147,7 @@
   } catch {}
   // What the 2D backgrounds need besides the strength: the Gradient's colours, how full the fullest meter is, and the picture.
   const worstLevel = () => { let m = 0; for (const x of current()) if (typeof x.pct === 'number' && x.pct > m) m = x.pct; return Math.min(1, m / 100); };
-  const sceneEnv = () => ({ colours: settings.bgColours, level: worstLevel(), image: bgImage });
+  const sceneEnv = () => ({ colours: settings.bgColours, level: worstLevel(), image: bgImage, speed: settings.bgSpeed });
   // the stored picture (base64 JPEG): decoded once per change, then handed to the background
   const loadBgImage = async () => {
     let got = null;
@@ -345,7 +345,7 @@
     const changed = (k) => JSON.stringify(settings[k]) !== JSON.stringify(prev[k]);
     // Only the weather keys restart the sky, and only limit rules or sites call the provider again. Before, every change
     // (dragging the bar, moving the strength slider) re-fetched usage and the whole open chat in every AI tab.
-    if (['weather', 'weatherPlace', 'weatherStrength', 'weatherForce', 'weatherStyle', 'bgColours', 'frostedStrips'].some(changed)) applyWeather();
+    if (['weather', 'weatherPlace', 'weatherStrength', 'bgSpeed', 'weatherForce', 'weatherStyle', 'bgColours', 'frostedStrips'].some(changed)) applyWeather();
     if (['quotas', 'customSites'].some(changed)) refreshAdapter();
     publish();
   });

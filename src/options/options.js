@@ -151,6 +151,7 @@ async function mountPreviews() {
     if (p) previews.push({ el: cv, p });
   }
 }
+const speedLabel = (v) => (v === 1 ? 'Normal' : (Math.round(v * 100) / 100) + '×');
 const previewSet = (o, onlyDemo) => { for (const { el, p } of previews) if (!onlyDemo || el.hasAttribute('data-demo')) p.set(o); };
 
 // Gradient and Solid colour: three colours, with presets. The Solid colour only uses the first.
@@ -210,6 +211,12 @@ async function weatherPage() {
     ${row('Show the background', 'A background behind the chat on the AI sites you use. It never blocks the page or your clicks.', sw('weather', 'On', S.weather), 'master')}
     <div class="hero-pick">
       <div class="hero-h"><h2 class="card-t" id="h-bg">Background${newTag('backgrounds')}</h2><p class="card-d">Pick one. Only one is active at a time. Every one is kept dark enough that the text stays readable.</p></div>
+      <div class="tune" role="group" aria-label="Tune the background">
+        <div class="tune-h"><b>Tune it</b><span>Applies to whichever background you pick below, live in every open tab.</span></div>
+        ${row('Strength', 'How strongly the background shows through the page. Text switches between dark and white on its own, so it stays readable at any setting.', `<input type="range" min="20" max="100" step="5" value="${Math.round(S.weatherStrength * 100)}" data-k="weatherStrength" data-div="100" aria-label="Background strength"><div class="muted" id="strv">${Math.round(S.weatherStrength * 100)}%</div>`)}
+        <div data-for="motion">${row('Motion speed', 'How fast rain falls, snow drifts, the aurora flows, stars twinkle and the desert blows. Shown only for backgrounds that move. Reduced-motion still freezes them.', `<input type="range" min="25" max="200" step="25" value="${Math.round(S.bgSpeed * 100)}" data-k="bgSpeed" data-div="100" aria-label="Motion speed"><div class="muted" id="spdv">${speedLabel(S.bgSpeed)}</div>`)}</div>
+        ${row('Frosted strips', 'Blur the page behind the header and the strip around the message box, so text scrolling under them stays hidden while the background still shows. Off by default.', sw('frostedStrips', 'On', S.frostedStrips))}
+      </div>
       ${bgPicker(bg)}
     </div>
   </section>
@@ -225,9 +232,6 @@ async function weatherPage() {
     card('Right now', `
       ${row('', '', `${now}${err ? `<div class="note warn">Could not reach the weather service: ${esc(err.error)}</div>` : ''}<div class="row"><button class="btn sm" type="button" data-act="refresh" ${place ? '' : 'disabled'}>Refresh now</button></div>`, 'stack')}
       ${row('Units', '', seg('weatherUnits', [['c', '°C'], ['f', '°F']], S.weatherUnits, 'Temperature units'))}`, { icon: 'sun', sub: 'Refreshed every 20 minutes in the background.', attrs: 'data-sky-only' }),
-    card('Look', `
-      ${row('Sky strength', 'How strongly the background shows through the page. Text on it switches between dark and white on its own, so it stays readable at any setting.', `<input type="range" min="20" max="100" step="5" value="${Math.round(S.weatherStrength * 100)}" data-k="weatherStrength" data-div="100" aria-label="Sky strength"><div class="muted" id="strv">${Math.round(S.weatherStrength * 100)}%</div>`)}
-      ${row('Frosted strips', 'Blur the page behind the header and the strip around the message box, so text scrolling under them stays hidden while the background still shows. Off by default.', sw('frostedStrips', 'On', S.frostedStrips))}`, { icon: 'drop', sub: 'For every background.' }),
     card('Try a look', `
       ${row('Weather and time', 'See any weather, season or hour on your pages, for testing. Live shows the real thing.', `
         <div class="pick3">
@@ -239,7 +243,7 @@ async function weatherPage() {
     bgColourCard(),
     bgImageCard(bgImg),
     reactiveCard(),
-    card('About this background', `<div class="set-row"><div class="set-l"><div class="set-d">This background needs no place and fetches nothing. Your place, units, Right now and Try a look are for the Weather sky only, so they are hidden. Sky strength and Frosted strips still apply. The Time of day sky follows your computer's clock; with a place set it also uses the real sunrise and sunset.</div></div></div>`, { icon: 'info', attrs: 'data-for="time aurora stars gradient rain snow fluid fluidlight fluidmono fluidlightmono solid image reactive"' }),
+    card('About this background', `<div class="set-row"><div class="set-l"><div class="set-d">This background needs no place and fetches nothing. Your place, units, Right now and Try a look are for the Weather sky only, so they are hidden. Strength and Frosted strips still apply. The Time of day sky follows your computer's clock; with a place set it also uses the real sunrise and sunset.</div></div></div>`, { icon: 'info', attrs: 'data-for="time aurora stars gradient rain snow fluid fluidlight fluidmono fluidlightmono solid image reactive"' }),
     card('What leaves your computer', `<div class="set-row stack"><div class="set-c"><div class="note">Only the <b>rounded coordinates</b> of the place you choose (about 1&nbsp;km) go to <b>open-meteo.com</b>, a free weather service, to ask for the forecast. Your location is never sent anywhere else, never tied to who you are, and the place is not part of exported settings. If you type a city name, that text is sent to Open-Meteo's free geocoding service to find the place. Turn the weather off and nothing is sent.</div></div></div>`, { icon: 'lock' }),
   )}
   </div>`;
@@ -952,6 +956,10 @@ document.addEventListener('input', (e) => {
   if (t.dataset && t.dataset.k === 'weatherStrength') {
     $('#strv').textContent = t.value + '%';
     S.weatherStrength = Number(t.value) / 100;
+    save();
+  } else if (t.dataset && t.dataset.k === 'bgSpeed') {
+    $('#spdv').textContent = speedLabel(Number(t.value) / 100);
+    S.bgSpeed = Number(t.value) / 100;
     save();
   } else if (t.id === 'nav-q') { query = t.value; render(); }
   else if (t.closest && t.closest('#quotas') && t.dataset.f) commitQuotas();

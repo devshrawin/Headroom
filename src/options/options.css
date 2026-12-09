@@ -218,6 +218,10 @@ input[type="range"] { width: 200px; max-width: 100%; accent-color: var(--accent)
 .hero .set-row.master .set-t { font-size: var(--fs-lg); }
 .hero-pick { padding: 4px var(--pad) var(--pad); }
 .hero-h { margin-bottom: 12px; }
+.tune { margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-subtle); }
+.tune-h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 12px var(--pad) 0; }
+.tune-h span { color: var(--text-2); font-size: var(--fs-xs); }
+.tune .set-row { border-top: 0; }
 .bgpick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @container (min-width: 620px) { .bgpick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bgopt { position: relative; display: block; cursor: pointer; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); container-type: inline-size; }
@@ -280,6 +284,7 @@ input[type="range"] { width: 200px; max-width: 100%; accent-color: var(--accent)
 .wx [data-for] { display: none; }
 .wx[data-bg="time"] [data-for~="time"], .wx[data-bg="aurora"] [data-for~="aurora"], .wx[data-bg="stars"] [data-for~="stars"], .wx[data-bg="gradient"] [data-for~="gradient"], .wx[data-bg="rain"] [data-for~="rain"],
 .wx[data-bg="snow"] [data-for~="snow"], .wx[data-bg="fluid"] [data-for~="fluid"], .wx[data-bg="fluidlight"] [data-for~="fluidlight"], .wx[data-bg="fluidmono"] [data-for~="fluidmono"], .wx[data-bg="fluidlightmono"] [data-for~="fluidlightmono"], .wx[data-bg="solid"] [data-for~="solid"], .wx[data-bg="image"] [data-for~="image"], .wx[data-bg="reactive"] [data-for~="reactive"] { display: block; }
+.wx:is([data-bg="time"], [data-bg="aurora"], [data-bg="stars"], [data-bg="gradient"], [data-bg="rain"], [data-bg="snow"], [data-bg="desert"], [data-bg="sandstorm"], [data-bg="desertmono"], [data-bg="reactive"]) [data-for~="motion"] { display: block; }
 
 /* the gallery: groups of live tiles, a picture on top and the name below */
 .bgpicker { display: grid; gap: 22px; }

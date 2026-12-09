@@ -22,7 +22,7 @@ test('export holds settings only, with a version and a timestamp', () => {
   assert.deepEqual(file.settings.thresholds, [60, 95]);
   assert.equal('usage' in file.settings, false);
   assert.equal('debug.log' in file.settings, false);
-  assert.deepEqual(Object.keys(file.settings).sort(), ['barColours', 'barEffect', 'bgColours', 'chatStats', 'customSites', 'debug', 'frostedStrips', 'meterStyle', 'notify', 'panelAutoClose', 'quotas', 'resetFormat', 'thresholds', 'weather', 'weatherStrength', 'weatherStyle', 'weatherUnits', 'widget']);
+  assert.deepEqual(Object.keys(file.settings).sort(), ['barColours', 'barEffect', 'bgColours', 'bgSpeed', 'chatStats', 'customSites', 'debug', 'frostedStrips', 'meterStyle', 'notify', 'panelAutoClose', 'quotas', 'resetFormat', 'thresholds', 'weather', 'weatherStrength', 'weatherStyle', 'weatherUnits', 'widget']);
 });
 
 test('export then import round-trips the settings', () => {

@@ -2,6 +2,16 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
+## 2.3.1 — 2026-12-09
+
+### Added
+- **Motion speed** (Settings → Weather, in a new "Tune it" box right above the background gallery, together with Strength and Frosted strips): one slider, 0.25× to 2×, for every moving background: rain, snow, aurora, stars, gradient, time of day, desert, sandstorm and usage-reactive. Open tabs follow as you drag, and the picture never jumps when you change it. Saved in backups.
+
+### Fixed
+- **Fluid, light and Fluid, light mono are no longer washed out**: the smoke now shows at full strength and can darken the white page by half (it was 38%), so colours are rich and the mono smoke is a deeper grey. Text stays above 4.5:1.
+- **Fluid, mono (dark)** has brighter smoke that levels off at light grey instead of hard-capping, so thin smoke is whiter without the start-up swirl merging into one bright blob.
+- **Snow no longer changes direction at random**: the wind used to be multiplied by the clock, so every gust made flakes jump sideways. It is now one wind, always blowing the same way, that gusts between a breeze and a steady push.
+
 ## 2.2.3 — 2026-12-08
 
 ### Changed

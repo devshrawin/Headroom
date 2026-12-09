@@ -117,14 +117,16 @@
       // readable (encoded luminance .42 is about 5:1 against white). Scaling keeps the hue.
       float lum = dot(C, vec3(0.2126, 0.7152, 0.0722));
       ${light ? `
-      // Light mode: the smoke is a soft tint on white, never darker than encoded luminance .62 (about 7:1 against the dark ink)
-      float amt = clamp(max(C.r, max(C.g, C.b)) * 1.6, 0.0, 1.0);
-      vec3 tint = ${mono ? 'vec3(0.0)' : 'C / max(max(C.r, max(C.g, C.b)), 0.0001) * 0.8'};
-      vec3 res = mix(vec3(1.0), tint, amt * 0.6);
+      // Light mode: full-strength smoke on white, never darker than encoded luminance .5 (about 4.6:1 against the dark ink)
+      float amt = clamp(max(C.r, max(C.g, C.b)) * 2.4, 0.0, 1.0);
+      vec3 tint = ${mono ? 'vec3(0.0)' : 'C / max(max(C.r, max(C.g, C.b)), 0.0001) * 0.9'};
+      vec3 res = mix(vec3(1.0), tint, amt);
       float rl = dot(res, vec3(0.2126, 0.7152, 0.0722));
-      res = mix(vec3(1.0), res, min(1.0, 0.38 / max(1.0 - rl, 0.0001)));
+      res = mix(vec3(1.0), res, min(1.0, 0.5 / max(1.0 - rl, 0.0001)));
       gl_FragColor = vec4(res, 1.0);` : `
-      C *= min(1.0, 0.42 / max(lum, 0.0001));
+      ${mono ? `// mono: a soft curve instead of a hard cap, so thin smoke is a little brighter and thick smoke levels off at light grey
+      // (about 4:1 against white text) without merging into one flat bright blob
+      C *= 0.58 * (1.0 - exp(-lum * 2.2)) / max(lum, 0.0001);` :'C *= min(1.0, 0.42 / max(lum, 0.0001));'}
       float a = max(C.r, max(C.g, C.b));
       gl_FragColor = vec4(C, a);`}
     }

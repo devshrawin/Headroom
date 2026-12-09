@@ -146,6 +146,7 @@
     weatherPlace: null, // { name, lat, lon }: where the weather is for, coordinates rounded to two decimals
     weatherUnits: 'c', // 'c' | 'f'
     weatherStrength: 1, // 0.2 .. 1: how strongly the sky shows through the page
+    bgSpeed: 1, // 0.25 .. 2: how fast the moving backgrounds (rain, snow, aurora, stars, desert, sandstorm...) run
     weatherStyle: 'sky', // which background: see AM.BG_STYLES ('sky' = the real weather, 'fluid' = a dark cursor-following simulation, and the 2D ones)
     bgColours: AM.DEFAULT_BG_COLOURS, // the Gradient's three colours (the Solid colour uses the first)
     panelAutoClose: true, // close the on-page details panel after 10 seconds without any use of it
@@ -192,6 +193,7 @@
     weatherUnits: s && s.weatherUnits === 'f' ? 'f' : 'c',
     weatherStrength: typeof (s && s.weatherStrength) === 'number' && isFinite(s.weatherStrength) ? Math.min(1, Math.max(0.2, s.weatherStrength)) : 1,
     weatherStyle: s && AM.BG_IDS.includes(s.weatherStyle) ? s.weatherStyle : 'sky',
+    bgSpeed: typeof (s && s.bgSpeed) === 'number' && isFinite(s.bgSpeed) ? Math.min(2, Math.max(0.25, s.bgSpeed)) : 1,
     bgColours: AM.cleanBgColours(s && s.bgColours),
     frostedStrips: !!(s && s.frostedStrips === true),
     barColours: AM.cleanBarColours(s && s.barColours),
