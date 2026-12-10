@@ -2,6 +2,11 @@
 
 All notable changes to Headroom. Versions follow `manifest.json`.
 
+## 2.3.2 — 2026-12-10
+
+### Fixed
+- **Copilot (copilot.com) shows real usage**: the new Copilot page asks Microsoft for its own metering (`UsageStatus`), and Headroom now reads it: Messages per day, Reasoning turns, Usage budget, Deep Research and Images, each with its limit and reset time. It refreshes 3, 12 and 30 seconds after each message you send (Copilot only asks on page load), by repeating the page's own request in the page, with the page's own sign-in, which Headroom never reads. Until the numbers arrive, sends are counted from Enter or the Send button, because the old chat socket is gone.
+
 ## 2.3.1 — 2026-12-09
 
 ### Added

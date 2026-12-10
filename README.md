@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb"><img alt="Add to Chrome: Headroom on the Chrome Web Store" src="https://img.shields.io/badge/Add%20to%20Chrome-Headroom-5b3fbf?style=for-the-badge&logo=googlechrome&logoColor=white" height="44"></a></p>
 
-<p align="center">Version 2.3.1 · MIT · no account, no server, nothing leaves your computer except an optional weather lookup</p>
+<p align="center">Version 2.3.2 · MIT · no account, no server, nothing leaves your computer except an optional weather lookup</p>
 
 [**Install from the Chrome Web Store**](https://chromewebstore.google.com/detail/headroom/omnaoikjfiodkffgjdkkepcgocnpdjcb) · [Changelog](CHANGELOG.md) · [Privacy](docs/privacy.md)
 

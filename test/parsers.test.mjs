@@ -64,6 +64,21 @@ test('Kimi GetSubscription balances', () => {
   assert.deepEqual([ms[0].label, ms[0].pct, ms[0].resetAt], ['Credits', 25, Date.UTC(2026, 9, 1)]);
 });
 
+test('Copilot UsageStatus: the turns, reasoning, budget, Deep Research and image meters; per-model rows and empty allowances are skipped', () => {
+  const row = (meteredResource, totalAllowance, remainingAllowance, resetAt) => ({ meteredResource, totalAllowance, remainingAllowance, resetAt, hasAccess: true });
+  const ms = plain(AM.parseCopilotUsage({ meteringInformation: { $values: [
+    row('FileReference', 0, 0, '2026-12-11T00:00:00+00:00'), row('VoiceRealTime', 300, 300, '2026-12-11T00:00:00+00:00'),
+    row('DeepResearch', 1, 1, '2027-01-01T00:00:00+00:00'), row('CostQuota', 50, 40, '2026-12-11T00:00:00+00:00'),
+    row('ModelUsage', 100, 100, '2026-12-14T00:00:00+00:00'), row('ReasoningModelTurnUsage', 10, 7, '2026-12-11T00:00:00+00:00'),
+    row('TotalTurnUsage', 50, 46, '2026-12-11T00:00:00+00:00'),
+  ] } }));
+  assert.deepEqual(ms.map((m) => m.id), ['deepresearch', 'budget', 'reasoning', 'turns']);
+  const turns = ms.find((m) => m.id === 'turns');
+  assert.deepEqual([turns.label, turns.pct, turns.used, turns.limit, turns.remaining, turns.source, turns.resetAt], ['Messages', 8, 4, 50, 46, 'real', Date.UTC(2026, 11, 11)]);
+  assert.deepEqual(plain(AM.parseCopilotUsage({})), []);
+  assert.deepEqual(plain(AM.parseCopilotUsage(null)), []);
+});
+
 // --- Grok protobuf helpers ---
 const varint = (n) => {
   const out = [];

@@ -30,8 +30,19 @@
       else if (queue.length < 200) queue.push(d);
     } catch {}
   };
+  // A usage request the page makes on its own (Copilot asks Microsoft for its metering only when the page loads). The content script can ask
+  // for it to be made again after a message, so the bar is live. The call is replayed here, in the page, with the page's own credentials: they
+  // are never read, copied or sent anywhere. Only this one kind of GET is ever kept.
+  const REPLAY = /\/m365Copilot\/UsageStatus/;
+  let replayable = null, lastReplay = 0;
+  const replay = () => {
+    if (!replayable || Date.now() - lastReplay < 2000) return;
+    lastReplay = Date.now();
+    try { ourFetch(replayable.input instanceof Request ? replayable.input.clone() : replayable.input, replayable.init).catch(() => {}); } catch {}
+  };
   const onPing = (m) => {
     const d = m && m.data;
+    if (d && d.kind === 'replay') return replay();
     if (!d || d.kind !== 'ping') return;
     captureAll = !!d.debug;
     post({ kind: 'pong', fetchHooked: window.fetch === ourFetch });
@@ -141,6 +152,7 @@
       method = method.toUpperCase();
       // Sign-in, session, token, account and profile calls: forward that a request happened, never its body.
       const priv = PRIVATE.test(url);
+      if (method === 'GET' && REPLAY.test(url) && !(init && init.body)) replayable = { input: input instanceof Request ? input.clone() : input, init };
       body = priv ? null : bodyText(init && init.body);
       if (!priv && body == null && input instanceof Request && method !== 'GET' && method !== 'HEAD') {
         input.clone().text()

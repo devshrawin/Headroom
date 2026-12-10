@@ -49,6 +49,8 @@
     quotas: () => settings.quotas[adapter.id] || AM.defaultQuotasFor(adapter.id, settings),
     onRequest: (fn) => reqSubs.push(fn),
     onResponse: (fn) => resSubs.push(fn),
+    // ask the page-world hook to repeat the page's own usage request (see inject.js); a no-op where there is none
+    replay: () => { if (port) port.postMessage({ kind: 'replay' }); },
     visible: () => document.visibilityState === 'visible',
     debug: () => !!settings.debug,
     log: (...a) => {

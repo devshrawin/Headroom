@@ -116,6 +116,24 @@
       });
   };
 
+  // Copilot (copilot.com): GET substrate.office.com/m365Copilot/UsageStatus, which the page itself calls.
+  // meteringInformation.$values[]: { meteredResource, totalAllowance, remainingAllowance, resetAt }. Several resources are metered; the ones worth
+  // showing are the daily turns, the reasoning turns, the cost budget, Deep Research and image generation ("ModelUsage" rows are per model and unlabelled).
+  const COPILOT_METERS = { TotalTurnUsage: ['turns', 'Messages'], ReasoningModelTurnUsage: ['reasoning', 'Reasoning turns'], CostQuota: ['budget', 'Usage budget'], DeepResearch: ['deepresearch', 'Deep Research'], ImageGeneration: ['images', 'Images'] };
+  AM.parseCopilotUsage = (j) => {
+    const list = j && j.meteringInformation && j.meteringInformation.$values;
+    if (!Array.isArray(list)) return [];
+    const meters = [];
+    for (const m of list) {
+      const spec = m && COPILOT_METERS[m.meteredResource];
+      const total = m && num(m.totalAllowance), left = m && num(m.remainingAllowance);
+      if (!spec || total == null || total <= 0 || left == null) continue;
+      const used = Math.max(0, total - left);
+      meters.push({ id: spec[0], label: spec[1], pct: Math.min(100, Math.round((used / total) * 1000) / 10), used, limit: total, remaining: left, resetAt: AM.toTime(m.resetAt), source: 'real' });
+    }
+    return meters;
+  };
+
   // --- Claude per-chat stats (estimates) ---
   // Claude's tokenizer yields ~1.4x the tokens of GPT's o200k (~4 chars/token), so ~0.35 tokens/char.
   const TOKENS_PER_CHAR = 0.35;
